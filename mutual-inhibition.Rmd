@@ -1,0 +1,1769 @@
+---
+title: "Biomedical Modelling"
+subtitle: "Mutual Inhibition Model"
+author: "[AUTHOR REDACTED]  |  [STUDENT NUMBER REDACTED]"
+date: "31 October 2024"
+output: 
+  pdf_document:
+    toc: false
+    number_sections: true
+    latex_engine: xelatex
+header-includes:
+  - \usepackage{float}
+  - \usepackage{subcaption}
+  - \usepackage{unicode-math}
+  - \floatplacement{figure}{H}
+  - \floatplacement{table}{H}
+  - \usepackage{booktabs}
+  - \usepackage{titling}
+  - \pretitle{\begin{center} \vskip -2em \Huge \bfseries}
+  - \posttitle{\par\end{center}\vskip 0.5em}
+  - \preauthor{\begin{center} \large \lineskip 0.5em}
+  - \postauthor{\par\end{center}}
+  - \predate{\begin{center}\small\textit}
+  - \postdate{\par\end{center}}
+  - \geometry{bottom=0.75in, top=0.8in}
+  - \usepackage{listings}
+  - \lstset{basicstyle=\ttfamily\footnotesize}
+  - \usepackage{footnote}
+  - \interfootnotelinepenalty=10000
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+
+f_u = function(u, b_u, t_u, h_u) 1/(1+exp(b_u * (u/t_u -h_u)))
+f_v = function(v, b_v, t_v, h_v) 1/(1+exp(b_v * (v/t_v -h_v)))
+
+u_nullcline = function(v, b_v, t_v, h_v, t_u) f_v(v, b_v, t_v, h_v)*t_u
+v_nullcline = function(u, b_u, t_u, h_u, t_v) f_u(u, b_u, t_u, h_u)*t_v
+
+grad_f_u = function(u, b_u, t_u, h_u) ((b_u/t_u)*exp(b_u * (u/t_u -h_u)))/(1+exp(b_u * (u/t_u -h_u)))^2
+grad_f_v = function(v, b_v, t_v, h_v) ((b_v/t_v)*exp(b_v * (v/t_v -h_v)))/(1+exp(b_v * (v/t_v -h_v)))^2
+
+grad_v_nullcline = function(u, b_u, t_u, h_u, t_v) -t_v*grad_f_u(u, b_u, t_u, h_u)
+grad_u_nullcline = function(v, b_v, t_v, h_v, t_u) -t_u*grad_f_v(v, b_v, t_v, h_v)
+
+colours = c("cyan", "magenta", "#FC766AFF", "#5B84B1FF")
+
+u_range = seq(-15, 80, by = 0.1)
+v_range = seq(-15, 80, by = 0.1)
+
+t_u = 25
+t_v = 25
+b_u = 10
+b_v = 10
+h_u = 0.5
+h_v = 0.5
+```
+
+
+# (Q1) Nullclines Plot (Code: Appendix \ref{sec:q1}) \label{sec:q1_ans}
+
+In order to understand the behaviour of the system, we begin by conducting a phase plane analysis which provides insight into the qualitative behaviour of the solutions. Key components of the phase plane are the nullclines, which can be found by setting $\frac{dv}{dt} = 0$ and $\frac{du}{dt} = 0$, and solving for $v$ and $u$ respectively:
+
+For \(\frac{dv}{dt} = 0\), the $v$-nullcline,
+\[
+0 = f_u(u) - \frac{v}{\tau_v} \Rightarrow v = f_u(u) \cdot \tau_v.
+\]
+
+For \(\frac{du}{dt} = 0\), the $u$-nullcline,
+\[
+0 = f_v(v) - \frac{u}{\tau_u} \Rightarrow u = f_v(v) \cdot \tau_u.
+\]
+
+The corresponding nullcline plot for parameters $\tau _u = \tau _v = 25$, $\beta _u = \beta _v = 10$, and $h_u = h_v = 0.5$ is shown in Figure \ref{fig:nullclines}, where both nullclines have been plotted on the same $(u, v)$-plane. 
+
+```{r nullclines, include=TRUE, echo=FALSE, warning=FALSE, message = FALSE, fig.align='center', fig.height = 5, fig.cap="\\small\\textit{Nullcline plot showing regions where the rate of change in each activity level ($u$ and $v$) is zero. The intersections of the $v$-nullcline (cyan) and $u$-nullcline (magenta) mark the steady states of the system. Stability of these states is portrayed by the dot shape, indicating a bistable system with two stable steady states surrounding an unstable steady state. Parameters: $\\tau _u = \\tau _v = 25$, $\\beta _u = \\beta _v = 10$, and $h_u = h_v = 0.5$}\\normalsize"}
+library(rootSolve)
+
+# Function to calculate the steady states
+find_steady_states = function(b_u, t_u, h_u, b_v, h_v, t_v) {
+  
+  f = function(vars) {
+    u = vars[1]
+    v = vars[2]
+    c(u - u_nullcline(v, b_v, t_v, h_v, t_u), v - v_nullcline(u, b_u, t_u, h_u, t_v))
+  }
+  
+  initials = list(c(u = t_u, v = 0), c(u = t_u*h_u, v = t_v*h_v), c(u = 0, v = t_v))
+  roots    = list()
+  
+  for (i in initials) {
+    roots = append(roots, list(multiroot(f, start = i)$root))
+  }
+  
+  return(roots)
+}
+
+# Plot the nullclines
+par(cex.lab = 0.8, cex.axis = 0.7, pty = "s")
+plot(u_range, v_nullcline(u_range, b_u, t_u, h_u, t_v), type = 'l', ylim = c(0, 30), xlim = c(0, 30), asp = 1, las = 1,
+     xlab = "u", ylab = "v", col = colours[1])
+lines(u_nullcline(v_range, b_v, t_v, h_v, t_u), v_range, col = colours[2])
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+
+# Find the steady states
+roots = find_steady_states(b_v, t_v, h_v, b_u, h_u, t_u)
+
+# Add the steady states
+for (root in roots) {
+  u = root['u']
+  v = root['v']
+  
+  # Use different dot types depending on the stability
+  dot_type = 1
+  if (grad_v_nullcline(u, b_u, t_u, h_u, t_v) > 1/grad_u_nullcline(v, b_v, t_v, h_v, t_u)) dot_type = 16
+  points(v_nullcline(v, b_v, t_v, h_v, t_u), v, pch = dot_type, cex = 1.5)
+  
+  # Add the eigenvalues
+  J   = matrix(c(-1/t_u, grad_f_v(v, b_v, t_v, h_v), grad_f_u(u, b_u, t_u, h_u), -1/t_v), nrow = 2, byrow = TRUE)
+  eig = round(eigen(J)$values, 2)
+  text(u + 3.2, v_nullcline(u, b_u, t_u, h_u, t_v), labels = bquote(atop(lambda[1] == .(eig[1]), lambda[2] == .(eig[2], 2))), 
+     pos = 3, cex = 0.6)
+}
+
+# Add legends
+legend("topright", legend = c("v-nullcline", "u-nullcline"), col = colours, lty = 1, cex = 0.6, inset = c(0, 0))
+legend("topright", legend = c("Stable", "Unstable"), pch = c(16, 1), cex = 0.6, inset = c(0, 0.135))
+```
+
+The nullcline plot in Figure \ref{fig:nullclines} includes the stability of each of the steady states, which was determined using a linear stability analysis. Firstly, we can write the slope of the $v$-nullcline as $\tau _v f_u'(u)$, and since we have set up the nullcline plot as $v=f(u)$, the slope of the $u$-nullcline is $\frac{1}{\tau _u f_v'(v)}$. We then calculate the Jacobian
+
+\[
+\renewcommand{\arraystretch}{1.5}
+J = \begin{bmatrix}
+\frac{\partial \dot{u}}{\partial u} \; & \; \frac{\partial \dot{u}}{\partial v} \\
+\frac{\partial \dot{v}}{\partial u} \; & \; \frac{\partial \dot{v}}{\partial v}
+\end{bmatrix}
+\qquad \Rightarrow \qquad
+\begin{bmatrix}
+-\frac{1}{\tau_u} \; & \; f_v'(v) \\
+f_u'(u) \; & \; -\frac{1}{\tau_v}
+\end{bmatrix}
+\renewcommand{\arraystretch}{1}
+\]
+
+
+where we get Tr$(J) = -\frac{1}{\tau _u} - \frac{1}{\tau _v} < 0$, and det$(J) = \frac{1}{\tau _u \tau _v} - f_u'(u)f_v'(v)$. Stability requires that det$(J) > 0$, and therefore we require 
+\begin{align}
+f_u'(u)f_v'(v) &< \frac{1}{\tau _u \tau _v} \\
+\tau _v f_u'(u) &> \frac{1}{\tau _u f_v'(v)}.
+\end{align}
+
+Therefore, for any steady state where the slope of the $v$-nullcline $>$ the slope of the $u$-nullcline, the steady state is stable. As can be seen in Figure \ref{fig:nullclines}, this is the case for both the $v$-high $u$-low steady state and the $u$-high $v$-low steady state. For the remaining steady state, det$(J) = \frac{1}{625} - (-2.5)(-2.5) \approx -6.24 < 0$, which implies that it is a saddle-node. The corresponding eigenvalues for each steady state are also included in the plot, supporting the conclusion that we have two stable steady states (where we have two eigenvalues with negative real parts and no imaginary parts) and an unstable steady state (where one of the eigenvalues has a positive real part and no imaginary part, while the other has a negative real part and no imaginary part).
+
+From Figure \ref{fig:nullclines}, we can therefore see that the system contains a bistability. Two stable steady states are located on either side of a single unstable steady state. Any trajectory that does not start on the stable manifold of the unstable steady state will settle at one of the two stable steady states, depending on which basin the trajectory is in. The two basins of attraction are separated by the stable manifold, which runs along the line $u = v$. Therefore the basin of attraction for the $v$-high $u$-low stable steady state is everything that lies above the line $u = v$, and the basin of attraction for the $u$-high $v$-low stable steady state is everything that lies below the line.\newline 
+
+
+# (Q2) Nullclines Sketch (Code: Appendix \ref{sec:q2})
+
+Given that $f_v(v) \in (0, 1)$ and $f_u(u) \in (0, 1)$, we can easily analyse the behaviour of $\frac{dv}{dt}$ and $\frac{du}{dt}$ based on the values of \(v\) and \(u\). For the \(v\)-nullcline, if we have a very large \(v\), then $\frac{dv}{dt}$ is dominated by the $\frac{v}{\tau _v}$ term and therefore $\frac{dv}{dt} < 0$. If \(v\) is very small, then $\frac{dv}{dt}$ is dominated by $f_u(u)$ which is $> 0$, and therefore $\frac{dv}{dt} > 0$. Similarly for the \(u\)-nullcline, for large \(u\) we have $\frac{du}{dt} < 0$, and for small \(u\) we have $\frac{du}{dt} > 0$. 
+
+As shown in Figure \ref{fig:sketch}a, there are 6 regions of the nullcline plot we are interested in. However, the symmetry inherent in the system allows us to determine the direction of trajectories across all regions by looking at two specific cases. In the first case, we consider regions where the system lies above one nullcline and below the other, such as above the $v$-nullcline but below the $u$-nullcline. Once we determine the direction of trajectories for one configuration in this case, we immediately know that the direction of trajectories for the opposite configuration (i.e., below the $v$-nullcline and above the $u$-nullcline) will be reversed. The second case involves regions where the system is either above both nullclines or below both nullclines. By finding the trajectory direction in one configuration of this case, we can again infer that the trajectory direction in the other configuration will be reversed. 
+
+
+```{r include=FALSE, warning=FALSE, message=FALSE}
+ode_system = function(t, state, parameters) {
+  u = state[1]
+  v = state[2]
+  
+  t_u = parameters["t_u"]
+  t_v = parameters["t_v"]
+  b_u = parameters["b_u"]
+  b_v = parameters["b_v"]
+  h_u = parameters["h_u"]
+  h_v = parameters["h_v"]
+  
+  dudt = f_v(v, b_v, t_v, h_v) - u/t_u
+  dvdt = f_u(u, b_u, t_u, h_u) - v/t_v
+  
+  return(list(c(dudt, dvdt)))
+}
+
+get_vector_field = function() {
+  parameters = c(t_u = t_u, t_v = t_v, b_u = b_u, b_v = b_v, h_u = h_u, h_v = h_v)
+  
+  # Set up the grid of points (uniform grid) for vector field
+  grid = expand.grid(u = seq(-10, 40, by = 2.5), v = seq(-10, 40, by = 2.5))
+  
+  # Compute the vector field at each grid point
+  vector_field = data.frame()
+  for (i in 1:nrow(grid)) {
+    state        = c(u = grid$u[i], v = grid$v[i])
+    gradient     = ode_system(0, state, parameters)[[1]]
+    vector_field = rbind(vector_field, data.frame(u = grid$u[i], v = grid$v[i], dudt = gradient[1], dvdt = gradient[2]))
+  }
+  
+  # Scale vectors
+  vector_field$dudt_scaled = vector_field$dudt / max(abs(vector_field$dudt)) * 5
+  vector_field$dvdt_scaled = vector_field$dvdt / max(abs(vector_field$dvdt)) * 5
+  
+  return(vector_field)
+}  
+```
+
+
+```{r sketch, include=TRUE, echo=FALSE, warning=FALSE, message = FALSE, fig.align='center', fig.height = 5, fig.cap="\\textit{Although negative activity levels are not possible in the system, space in the negative regions has been included to help illustrate the behaviour of trajectories tucked up against the axes. }\\small(a)\\textit{ Sketch of the nullclines indicating the direction of trajectories at certain key points in the phase plane. The steady states have also been marked similarly as in Figure 1, where an open circle represents an unstable fixed point, and the closed circles indicate stable fixed points.} (b) \\textit{Vector field plot showing the direction and relative magnitude of trajectories across the whole phase plane.}\\normalsize"}
+library(png)
+library(ggplot2)
+library(cowplot)
+
+# Load the sketch
+sketch = ggdraw() + draw_image(readPNG("figures/null_sketch.png"), scale = 1) 
+
+# Create data frames for ggplot
+v_nullcline_df = data.frame(u = u_range, v = v_nullcline(u_range, b_u, t_u, h_u, t_v))
+u_nullcline_df = data.frame(u = u_nullcline(v_range, b_v, t_v, h_v, t_u), v = v_range)
+
+# Get vector field data frame
+vector_field = get_vector_field()
+
+# Create the ggplot (it allows plotting the sketch and plot together)
+p1 = ggplot() +
+  geom_line(data = v_nullcline_df, aes(x = u, y = v, color = "v-nullcline"), size = 0.4) +
+  geom_line(data = u_nullcline_df, aes(x = u, y = v, color = "u-nullcline"), size = 0.4) +
+  geom_segment(data = vector_field, aes(x = u, y = v, xend = u + dudt_scaled, yend = v + dvdt_scaled),
+               arrow = arrow(length = unit(0.06, "inches")), color = "darkgrey", size = 0.3) +
+  geom_point(aes(x = roots[[1]]['u'], y = roots[[1]]['v'], color = "Stable"), shape = 16, size = 3) +
+  geom_point(aes(x = roots[[2]]['u'], y = roots[[2]]['v'], color = "Unstable"), shape = 1, size = 3) +
+  geom_point(aes(x = roots[[3]]['u'], y = roots[[3]]['v'], color = "Stable"), shape = 16, size = 3) +
+  labs(x = "u", y = "v", color = NULL) + coord_fixed(ratio = 1) + xlim(-5, 30) + ylim(-5, 30) +
+  theme_minimal() + theme(panel.grid.major = element_line(linetype = "dotted", color = "lightgrey", size = 0.4),
+        panel.grid.minor = element_line(linetype = "dotted", color = "lightgrey", size = 0.4),
+        panel.border = element_rect(colour = "black", fill = NA, size = 0.5),
+        axis.ticks = element_line(color = "black", size = 0.2),
+        axis.ticks.length = unit(0.25, "cm"),
+        axis.text.x = element_text(size = 7),
+        axis.text.y = element_text(size = 7),  
+        legend.position = c(1, 1), 
+        legend.justification = c("right", "top"),
+        legend.background = element_rect(fill = "white", color = "black", size = 0.2),
+        legend.text = element_text(size = 7),
+        legend.key.size = unit(0.1, "lines"),
+        legend.spacing.y = unit(0.2, "lines")) +
+  scale_color_manual(values = c("v-nullcline" = colours[1], "u-nullcline" = colours[2], "Stable" = "black", 
+        "Unstable" = "black"), breaks = c("v-nullcline", "u-nullcline", "Stable", "Unstable"))
+
+ggdraw(plot_grid(sketch, p1, ncol = 2)) +
+  draw_text("(a)", x = 0.27, y = 0.15, size = 9, fontface = "plain") +
+  draw_text("(b)", x = 0.79, y = 0.15, size = 9, fontface = "plain")
+```
+In region 1, we are below the $u$-nullcline, so $\frac{du}{dt} > 0$, and above the $v$-nullcline, so $\frac{dv}{dt} < 0$, meaning that trajectories in this region will generally point down and to the right. Given this, we can infer that the same is true for region 6, where as in regions 2 and 5 the direction of the trajectories will be reversed (i.e., pointing up and to the left). In region 3, we are below both nullclines, so $\frac{du}{dt} > 0$ and $\frac{dv}{dt} > 0$, where trajectories will generally point up and to the right. Again, from this we can infer that the reverse is true for region 4 where the direction of trajectories will point down and to the left. Using this analysis, the direction of trajectories are illustrated in Figure \ref{fig:sketch}a, where the steady states and the stability of the steady states has also been indicated. 
+
+By the direction of the trajectories, we can see that the phase space is partitioned into two basins which was identified in Q\ref{sec:q1_ans} - a basin for $v$-high $u$-low, and another for $u$-high $v$-low. The two basins are separated by the stable manifold of the unstable steady state, where solutions that lie on the stable manifold will fall into the unstable steady state, but solutions on either side of the manifold will fall away towards one of the two stable steady states. Figure \ref{fig:sketch}b provides a more comprehensive illustration of the flow of trajectories in the phase space, indicating the direction and relative magnitude of the trajectories at each point along a grid of points. We can see that the magnitude of the trajectories gets smaller the closer they get to the nullclines, which is expected since the rate of change of each activity level is zero at the respective nullcline. \newline
+
+
+# (Q3) Simulation of the ODE System (Code: Appendix \ref{sec:q3})
+
+To gain a clearer understanding of the ODE system’s behaviour, we simulate the system with various initial conditions and observe how the solutions evolve over time. An equally spaced grid of points was set up across the phase space, where each point corresponds to an initial condition. We then simulate the ODE system for each of the initial conditions, and draw the evolution of the solution in the phase space. Figures \ref{fig:ode1}-\ref{fig:ode3} illustrate key types of solution behaviour for the given parameters.
+
+```{r ode1, include=TRUE, echo=FALSE, warning=FALSE, message = FALSE, fig.align='center', fig.width = 10, fig.height = 5, fig.cap="\\small\\textit{Simulation of the ODE system showing solution behaviours with different initial conditions.} (a) \\textit{The time evolution of activity levels $u(t)$ and $v(t)$ for initial conditions where $v_0 > u_0$. This scenario illustrates the system’s convergence towards a stable steady state with high $v$ and low $u$.} (b) \\textit{The same time evolutions superimposed on the phase plane plot, showing how the trajectories more around in the phase space for the given initial conditions. Key behaviours that are illustrated in Figure \\ref{fig:ode1_2} have been highlighted.}\\normalsize"}
+library(deSolve)
+
+# Time range for simulation
+times = seq(0, 200, by = 0.1)
+
+# Set the range of initial conditions for v
+v_seq = seq(5, 30, by = 5)
+
+# Set parameters
+parameters = c(t_u = t_u, t_v = t_v, b_u = b_u, b_v = b_v, h_u = h_u, h_v = h_v)
+
+# Plot
+par(mfrow = c(1, 2), mar = c(5, 5, 4, 2) + 0.1, mgp = c(3, 1, 0), cex.lab = 0.8, cex.axis = 0.7, pty = "s")
+plot(NULL, type = 'l', xlab = "Time (ms)", ylab = "Activity Level", xlim = c(0, 100), ylim = c(0, 30))
+for (v in v_seq) {
+  u_seq = seq(0, v - 5, by = 5)
+  for (u in u_seq) {
+    initial = c(u = u, v = v)
+    res = ode(y = initial, times = times, func = ode_system, parms = parameters)
+    lines(res[,'time'], res[,'u'], col = colours[3])
+    lines(res[,'time'], res[,'v'], col = colours[4])
+  }
+}
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+legend("right", legend = c("u(t)", "v(t)"), col = colours[3:4], lty = 1, cex = 0.8, bg = "white")
+
+# Plot the nullclines
+plot(u_range, v_nullcline(u_range, b_u, t_u, h_u, t_v), type = 'l', ylim = c(0, 30), xlim = c(0, 30), asp = 1, las = 1,
+       xlab = "u", ylab = "v", col = colours[1])
+lines(u_nullcline(v_range, b_v, t_v, h_v, t_u), v_range, col = colours[2])
+  
+# Add the steady states
+for (root in roots) {
+  u = root['u']
+  v = root['v']
+  
+  # Use different dot types depending on the stability
+  dot_type = 1
+  if (grad_v_nullcline(u, b_u, t_u, h_u, t_v) > 1/grad_u_nullcline(v, b_v, t_v, h_v, t_u)) dot_type = 16
+  points(v_nullcline(v, b_v, t_v, h_v, t_u), v, pch = dot_type, cex = 1.5)
+}
+
+# Add the trajectory
+for (v in v_seq) {
+  u_seq = seq(0, v - 5, by = 5)
+  for (u in u_seq) {
+    initial = c(u = u, v = v)
+    res = ode(y = initial, times = times, func = ode_system, parms = parameters)
+    points(res[,'u'][1], res[,'v'][1], pch = dot_type, cex = 0.5, col = "darkgrey")
+    lines(res[,'u'], res[,'v'], col = adjustcolor("darkgrey", alpha.f = 0.4))
+  }
+}
+initial = c(u = 14.49, v = 14.5)
+res = ode(y = initial, times = times, func = ode_system, parms = parameters)
+points(res[,'u'][1], res[,'v'][1], pch = dot_type, cex = 0.6, col = "red")
+lines(res[,'u'], res[,'v'], col = "red")
+
+initial = c(u = 25, v = 30)
+res = ode(y = initial, times = times, func = ode_system, parms = parameters)
+points(res[,'u'][1], res[,'v'][1], pch = dot_type, cex = 0.6, col = "green")
+lines(res[,'u'], res[,'v'], col = "green")
+
+initial = c(u = 0, v = 5)
+res = ode(y = initial, times = times, func = ode_system, parms = parameters)
+points(res[,'u'][1], res[,'v'][1], pch = dot_type, cex = 0.6, col = "orange")
+lines(res[,'u'], res[,'v'], col = "orange")
+
+initial = c(u = 5, v = 30)
+res = ode(y = initial, times = times, func = ode_system, parms = parameters)
+points(res[,'u'][1], res[,'v'][1], pch = dot_type, cex = 0.6, col = "purple")
+lines(res[,'u'], res[,'v'], col = "purple")
+
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+legend("right", legend = c("v-nullcline", "u-nullcline"), col = colours, lty = 1, cex = 0.7, bg = "white")
+legend("topright", legend = c("a", "b","c","d"), col = c("red","green","orange","purple"), lty = 1, cex = 0.6, inset = c(0, 0.2))
+
+mtext("(a)", side = 1, line = 4, at = -37.5, cex = 1, adj = 0)
+mtext("(b)", side = 1, line = 4, at = 14, cex = 1, adj = 0)
+```
+
+Figure \ref{fig:ode1} shows the case where we have initial conditions of the form $v_0 > u_0$. In this case, we can see that all solutions converge towards the stable steady state at $v$-high and $u$-low. Since the activity level $v$ starts out above that of $u$, even if it is only slightly greater, the repression on $u$ by $v$ wins out and the system settles in a state where $v$ is high and $u$ is low. The behaviour of the solutions before settling at the steady states differs quite substantially, where 4 types of behaviour have been portrayed in Figure \ref{fig:ode1_2}, with the corresponding trajectories shown in Figure \ref{fig:ode1}(b). 
+
+When both $u_0$ and $v_0$ are very close together, the trajectory starts out almost on the stable manifold and therefore will move towards the unstable steady state, slowing down and seeming to settle before falling away to the stable steady state. This is illustrated in Figure \ref{fig:ode1_2}(a), where $u$ and $v$ converge at the level of the unstable steady state, and then both fall away in a sigmoid shape towards their respective values at the stable steady state. 
+
+When both $u_0$ and $v_0$ are high, as shown in Figure \ref{fig:ode1_2}(b), $u$ exponentially decays towards the stable steady state value, while $v$ first falls below the stable steady state value in an exponential decay towards the unstable steady state value, and then switches behaviour and exponentially decays back up to the stable steady state value. In contrast, when both $u_0$ and $v_0$ are low as shown in Figure \ref{fig:ode1_2}(c), we see the behaviour of $u$ and $v$ is reversed, where $v$ exponentially decays to the stable steady state, and $u$ first exponentially decays up towards the unstable steady state, and then proceeds to exponentially decay back down to the stable steady state. Lastly, when $u_0$ is low and $v_0$ is high, as shown in Figure \ref{fig:ode1_2}(d), both $u$ and $v$ exponentially decay down to the stable steady state. 
+
+```{r ode1_2, include=TRUE, echo=FALSE, warning=FALSE, message = FALSE, fig.align='center', fig.width = 7, fig.height = 7, fig.cap="\\small\\textit{Simulation of the ODE system showing four distinct solution behaviours based on different initial conditions for $u_0$ and $v_0$. }(a) \\textit{The case where $u_0$ and $v_0$ start close to each other; both initially converge at the unstable steady state before falling towards the stable steady state in a sigmoid shape.}(b) \\textit{Shows the behaviour when both $u_0$ and $v_0$ are high: $u$ decays directly to the stable state, while $v$ initially undershoots before settling. }(c) \\textit{Demonstrates the opposite behaviour for low initial values, where $v$ decays smoothly to the stable state while $u$ overshoots before settling. }(d) \\textit{The case with $u_0$ low and $v_0$ high, where both $u$ and $v$ decay directly to the stable state. This range of trajectories highlights the system’s bistable nature and the influence of initial conditions on the pathway taken to reach stable steady states.}\\normalsize"}
+times = seq(0, 250, by = 0.1)
+
+# Set parameters
+parameters = c(t_u = t_u, t_v = t_v, b_u = b_u, b_v = b_v, h_u = h_u, h_v = h_v)
+initials = list(c(14.49, 14.5))
+#initials = list(c(29.9, 30), c(0, 5), c(12.5, 12.50001))
+
+# Plot
+par(mfrow = c(2, 2), mar = c(6, 5, 2, 2) + 0.1, mgp = c(3, 1, 0), cex.lab = 0.8, cex.axis = 0.7, pty = "s")
+plot(NULL, type = 'l', xlab = "Time (ms)", ylab = "Activity Level", xlim = c(0, 250), ylim = c(0, 30))
+for (i in initials) {
+  initial = c(u = i[1], v = i[2])
+  res = ode(y = initial, times = times, func = ode_system, parms = parameters)
+  lines(res[,'time'], res[,'u'], col = colours[3])
+  lines(res[,'time'], res[,'v'], col = colours[4])
+}
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+mtext("(a)", side = 1, line = 5, cex = 1, font = 1, at = 125)
+
+initials = list(c(25, 30))
+#initials = list(c(29.9, 30), c(0, 5), c(12.5, 12.50001))
+
+# Plot
+plot(NULL, type = 'l', xlab = "Time (ms)", ylab = "Activity Level", xlim = c(0, 250), ylim = c(0, 30))
+for (i in initials) {
+  initial = c(u = i[1], v = i[2])
+  res = ode(y = initial, times = times, func = ode_system, parms = parameters)
+  lines(res[,'time'], res[,'u'], col = colours[3])
+  lines(res[,'time'], res[,'v'], col = colours[4])
+}
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+mtext("(b)", side = 1, line = 5, cex = 1, font = 1, at = 125)
+
+initials = list(c(0, 5))
+#initials = list(c(29.9, 30), c(0, 5), c(12.5, 12.50001))
+
+# Plot
+plot(NULL, type = 'l', xlab = "Time (ms)", ylab = "Activity Level", xlim = c(0, 250), ylim = c(0, 30))
+for (i in initials) {
+  initial = c(u = i[1], v = i[2])
+  res = ode(y = initial, times = times, func = ode_system, parms = parameters)
+  lines(res[,'time'], res[,'u'], col = colours[3])
+  lines(res[,'time'], res[,'v'], col = colours[4])
+}
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+mtext("(c)", side = 1, line = 5, cex = 1, font = 1, at = 125)
+
+initials = list(c(5, 30))
+#initials = list(c(29.9, 30), c(0, 5), c(12.5, 12.50001))
+
+# Plot
+plot(NULL, type = 'l', xlab = "Time (ms)", ylab = "Activity Level", xlim = c(0, 250), ylim = c(0, 30))
+for (i in initials) {
+  initial = c(u = i[1], v = i[2])
+  res = ode(y = initial, times = times, func = ode_system, parms = parameters)
+  lines(res[,'time'], res[,'u'], col = colours[3])
+  lines(res[,'time'], res[,'v'], col = colours[4])
+}
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+mtext("(d)", side = 1, line = 5, cex = 1, font = 1, at = 125)
+```
+
+
+Due to the symmetry in the system, the exact same behaviour (just with the behaviour of $u$ and $v$ switched) can be expected in the opposite direction when $u_0 > v_0$, which indeed we observe in Figure \ref{fig:ode2}. In this case, we can see that all solutions converge towards the stable steady state at $u$-high and $v$-low.
+
+```{r ode2, include=TRUE, echo=FALSE, warning=FALSE, message = FALSE, fig.align='center', fig.width = 10, fig.height = 5, fig.cap="\\small(a) \\textit{The time evolution of activity levels $u(t)$ and $v(t)$ for initial conditions where $v_0 < u_0$. This scenario illustrates the system’s convergence toward the stable steady state with high $u$ and low $v$.} (b) \\textit{The same time evolutions superimposed on the phase plane plot, showing how the trajectories more around in the phase space for the given initial conditions. The trajectories now move down and to the right, opposite to that observed in Figure \\ref{fig:ode1}.}\\normalsize"}
+# Plot
+par(mfrow = c(1, 2), mar = c(5, 5, 4, 2) + 0.1, mgp = c(3, 1, 0), cex.lab = 0.8, cex.axis = 0.7, pty = "s")
+plot(NULL, type = 'l', xlab = "Time (ms)", ylab = "Activity Level", xlim = c(0, 100), ylim = c(0, 30))
+for (v in v_seq) {
+  u_seq = seq(0, v - 5, by = 5)
+  for (u in u_seq) {
+    initial = c(u = v, v = u)
+    res = ode(y = initial, times = times, func = ode_system, parms = parameters)
+    lines(res[,'time'], res[,'u'], col = colours[3])
+    lines(res[,'time'], res[,'v'], col = colours[4])
+  }
+}
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+legend("right", legend = c("u(t)", "v(t)"), col = colours[3:4], lty = 1, cex = 0.8, bg = "white")
+
+# Plot the nullclines
+plot(u_range, v_nullcline(u_range, b_u, t_u, h_u, t_v), type = 'l', ylim = c(0, 30), xlim = c(0, 30), asp = 1, las = 1,
+       xlab = "u", ylab = "v", col = colours[1])
+lines(u_nullcline(v_range, b_v, t_v, h_v, t_u), v_range, col = colours[2])
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+  
+# Add the steady states
+for (root in roots) {
+  u = root['u']
+  v = root['v']
+  
+  # Use different dot types depending on the stability
+  dot_type = 1
+  if (grad_v_nullcline(u, b_u, t_u, h_u, t_v) > 1/grad_u_nullcline(v, b_v, t_v, h_v, t_u)) dot_type = 16
+  points(v_nullcline(v, b_v, t_v, h_v, t_u), v, pch = dot_type, cex = 1.5)
+}
+
+for (v in v_seq) {
+  u_seq = seq(0, v - 5, by = 5)
+  for (u in u_seq) {
+    initial = c(u = v, v = u)
+    res = ode(y = initial, times = times, func = ode_system, parms = parameters)
+    points(res[,'u'][1], res[,'v'][1], pch = dot_type, cex = 0.5, col = "darkgrey")
+    lines(res[,'u'], res[,'v'], col = adjustcolor("darkgrey", alpha.f = 0.4))
+  }
+}
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+legend("top", legend = c("v-nullcline", "u-nullcline"), col = colours, lty = 1, cex = 0.7, bg = "white")
+
+mtext("(a)", side = 1, line = 4, at = -37.5, cex = 1, adj = 0)
+mtext("(b)", side = 1, line = 4, at = 14, cex = 1, adj = 0)
+```
+
+The final case to consider is when $v_0 = u_0$, where the activity levels are exactly equal. In this case, illustrated in Figure \ref{fig:ode3}, all solutions converge towards the unstable steady state that lives between the two stable steady states. These solutions lie perfectly on the stable manifold of the unstable steady state, and both $u$ and $v$ follow the same exponential decay towards the unstable steady state which is illustrated by the curve of $v(t)$ plotted directly on top of that of $u(t)$ in Figure \ref{fig:ode3}(a).
+
+```{r ode3, include=TRUE, echo=FALSE, warning=FALSE, message = FALSE, fig.align='center', fig.width = 10, fig.height = 5, fig.cap="\\small(a) \\textit{The time evolution of activity levels $u(t)$ and $v(t)$ for initial conditions where $v_0 = u_0$, illustrating the system’s convergence towards the unstable steady state, where both $u$ and $v$ decay symmetrically toward the same value.} (b) \\textit{The same time evolutions superimposed on the phase plane plot, showing how the trajectory lies perfectly on the stable manifold, converging to the unstable steady state located between the two stable steady states.}\\normalsize"}
+# Plot
+v_seq = seq(0, 30, by = 5)
+par(mfrow = c(1, 2), mar = c(5, 5, 4, 2) + 0.1, mgp = c(3, 1, 0), cex.lab = 0.8, cex.axis = 0.7, pty = "s")
+plot(NULL, type = 'l', xlab = "Time (ms)", ylab = "Activity Level", xlim = c(0, 100), ylim = c(0, 30))
+for (v in v_seq) {
+  u = v
+  initial = c(u = u, v = v)
+  res = ode(y = initial, times = times, func = ode_system, parms = parameters)
+  lines(res[,'time'], res[,'u'], col = colours[3])
+  lines(res[,'time'], res[,'v'], col = colours[4])
+}
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+legend("top", legend = c("u(t)", "v(t)"), col = colours[3:4], lty = 1, cex = 0.8, bg = "white")
+
+# Plot the nullclines
+plot(u_range, v_nullcline(u_range, b_u, t_u, h_u, t_v), type = 'l', ylim = c(0, 30), xlim = c(0, 30), asp = 1, las = 1,
+       xlab = "u", ylab = "v", col = colours[1])
+lines(u_nullcline(v_range, b_v, t_v, h_v, t_u), v_range, col = colours[2])
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+  
+# Add the steady states
+for (root in roots) {
+  u = root['u']
+  v = root['v']
+  
+  # Use different dot types depending on the stability
+  dot_type = 1
+  if (grad_v_nullcline(u, b_u, t_u, h_u, t_v) > 1/grad_u_nullcline(v, b_v, t_v, h_v, t_u)) dot_type = 16
+  points(v_nullcline(v, b_v, t_v, h_v, t_u), v, pch = dot_type, cex = 1.5)
+}
+
+for (v in v_seq) {
+  u = v
+  initial = c(u = u, v = v)
+  res = ode(y = initial, times = times, func = ode_system, parms = parameters)
+  points(res[,'u'][1], res[,'v'][1], pch = dot_type, cex = 0.5, col = "darkgrey")
+  lines(res[,'u'], res[,'v'], col = adjustcolor("darkgrey", alpha.f = 0.4))
+}
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+legend("top", legend = c("v-nullcline", "u-nullcline"), col = colours, lty = 1, cex = 0.7, bg = "white")
+
+mtext("(a)", side = 1, line = 4, at = -37.5, cex = 1, adj = 0)
+mtext("(b)", side = 1, line = 4, at = 14, cex = 1, adj = 0)
+```
+
+# (Q4) Simulation of the Stochastic Model (Code: Appendix \ref{sec:q4})
+
+In this section, we introduce stochasticity into our model and compare its behaviour with the deterministic case discussed above. Here, changes in activity levels are modeled as a Poisson process, where the time between successive events follows an exponential distribution. While we expect the overall behaviour to resemble that of the deterministic case, individual realisations in the stochastic model may exhibit behaviours that would be impossible in a purely deterministic system.
+
+Figure \ref{fig:stoch_1} shows a single trajectory for the stochastic model with initial conditions $u_0 = 40$ and $v_0 = 40$. The trajectory immediately diverges from the stable manifold and begins fluctuating due to the stochastic nature of the model. Since each event represents one of four possibilities: incrementing or decrementing $u$, or incrementing or decrementing $v$, the trajectory through the phase space can never move exactly along a diagonal. This results in the step-like movements we see in the trajectory of Figure \ref{fig:stoch_1}(b). The $v$-high $u$-low stable steady state values have been included in the plot, represented as the black dotted lines, to help understand the movements of the trajectory relative to the steady state. After a period of movement, the trajectory drifts towards the $v$-high $u$-low steady state but does not settle at the steady state. Instead, it continues to fluctuate within the $v$-high $u$-low basin of attraction, as random events continue to push the trajectory in an unpredictable manner, but with a tendency to fall back to the steady state.
+
+```{r, include=TRUE, echo=FALSE, warning=FALSE, message = FALSE}
+stochastic_model = function(params, seed) { with(params, {
+  # Set the seed
+  set.seed(seed) 
+  
+  # Set up initial storage to help the simulation run a bit quicker
+  max_steps  = 400000000
+  t          = numeric(max_steps)
+  num_states = length(initial)
+  v          = matrix(0, nrow = num_states, ncol = max_steps)
+  t[1]       = 0
+  v[, 1]     = initial
+  j          = 1
+  
+  # Run the loop to generate the events
+  while (t[j] < t_max && j < max_steps) {
+    current_state = v[, j]
+    
+    rates    = rates_fn(current_state)
+    rtot     = sum(rates)
+    t[j + 1] = t[j] - log(1-runif(1)) / rtot
+    
+    rtot_rand        = rtot * runif(1)
+    cumulative_rates = cumsum(rates)
+    event            = which(cumulative_rates > rtot_rand)[1]
+    
+    v[, j+1] = v[, j] + s[, event]
+    j        = j+1
+  }
+  
+  return(list(time = t[1:j], states = v[, 1:j]))
+})}
+
+rates_fn = function(current_state) {
+  f_u = 1/(1+exp(b_u * (current_state[1]/t_u - h_u)))
+  f_v = 1/(1+exp(b_v * (current_state[2]/t_v - h_v)))
+  return(c(f_v, current_state[1]/t_u, f_u, current_state[2]/t_v))
+}
+```
+
+
+
+```{r stoch_1, include=TRUE, echo=FALSE, warning=FALSE, message = FALSE, fig.align='center', fig.width = 8, fig.cap="\\small(a) \\textit{The time evolution of activity levels $u(t)$ and $v(t)$ under stochastic dynamics with initial conditions $u_0 = v_0 = 40$. This plot demonstrates the impact of stochastic fluctuations, where the trajectory diverges from the stable manifold towards the $v$-high $u$-low steady state, where the trajectory continues to fluctuation around the steady state rather than settling.} (b) \\textit{The corresponding trajectory superimposed in the phase space, showing how random fluctuations result in the step-like movements, with the trajectory gravitating towards the $v$-high $u$-low steady state but continuing to fluctuate within this region due to the stochastic effects. The opacity of the trajectory line causes darker lines in regions where the trajectory frequently revisits the same area.}\\normalsize"}
+# Load necessary libraries
+library(cowplot)
+library(png)
+library(grid)
+
+# Set up parameters and run the model
+params = list(t_max = 1000, initial = c(30, 30), s = matrix(c(1, -1, 0, 0, 0, 0, 1, -1), nrow = 2, byrow = TRUE), rates_fn = rates_fn)
+res    = stochastic_model(params, 1)
+
+# Save the plots as PNGs since they weren't rendering properly
+png("figures/time_series.png", width = 1400, height = 1400, res = 300)
+par(cex.lab = 0.8, cex.axis = 0.7, pty = "s")
+plot(res$time, res$states[1,], type = "l", col = colours[3], xlab = "Time (ms)", ylab = "Activity Level", ylim = c(0, 50), lwd = 1)
+lines(res$time, res$states[2,], col = colours[4], lwd = 1)
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+abline(h = roots[[1]]['v'], col = "black", lty = 3)
+abline(h = roots[[1]]['u'], col = "black", lty = 3)
+legend("topright", legend = c("u(t)", "v(t)"), col = colours[3:4], lty = 1, cex = 0.7, bg = "white")
+invisible(dev.off())
+
+png("figures/trajectory.png", width = 1400, height = 1400, res = 300)
+par(cex.lab = 0.8, cex.axis = 0.7, pty = "s")
+plot(u_range, v_nullcline(u_range, b_u, t_u, h_u, t_v), type = 'l', ylim = c(0, 50), xlim = c(0, 50), asp=1, las = 1,
+     xlab = "u", ylab = "v", col = colours[1])
+lines(u_nullcline(v_range, b_v, t_v, h_v, t_u), v_range, col = colours[2])
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+points(res$states[1,][1], res$states[2,][1], col = "black", cex = 0.6, pch = 16)
+lines(res$states[1,], res$states[2,], col = adjustcolor("black", alpha.f = 0.4), lwd = 3)
+legend("topright", legend = c("v-nullcline", "u-nullcline"), col = colours, lty = 1, cex = 0.7, bg = "white")
+invisible(dev.off())
+
+plot_a <- ggdraw() + 
+  draw_image("figures/time_series.png", scale = 1) +
+  draw_label("(a)", x = 0.54, y = 0.05, vjust = 0, size = 10)
+
+plot_b <- ggdraw() + 
+  draw_image("figures/trajectory.png", scale = 1) +
+  draw_label("(b)", x = 0.54, y = 0.05, vjust = 0, size = 10)
+
+# Combine plots with labels below x-axis
+plot_grid(plot_a, plot_b, ncol = 2)
+```
+
+Around $850$ms, the trajectory almost crosses into the $u$-high $v$-low basin of attraction, but ends up returning to the $v$-high $u$-low region. Therefore, we can expect that if the simulation runs long enough, the trajectory will eventually transition to the $u$-high $v$-low basin. This behaviour is indeed observed in Figure \ref{fig:stoch_2}, where over a simulation of $200000$ms, the system switches between the two basins multiple times. This is due to the increased duration which makes the chance of observing such a switch more probable. The deterministic solution resulting from similar initial conditions has been superimposed on the plot. We can see that the stochastic trajectories fluctuate around the stable steady state value that the deterministic solution settles at, but the stochastic trajectory continuously switches between the two stable steady states, where as the deterministic solution does not deviate at all once it has settled at the $v$-high $u$-low stable steady state.
+
+To further understand the dynamics over time and how the trajectories move in the phase space, Figure \ref{fig:stoch_2}(b) presents a heat map showing the frequency with which the state variables attain different values in the phase space. The regions surrounding the stable steady states are the most frequently visited, with significant movement also observed between the two steady states, particularly around the nullclines. 
+
+```{r stoch_2, include=TRUE, echo=FALSE, warning=FALSE, message = FALSE, fig.align='center', fig.width = 8, fig.cap="\\small(a) \\textit{The long-term time evolution of activity levels $u(t)$ and $v(t)$ over an extended simulation (200000 ms), showing multiple transitions between the $u$-high $v$-low and $v$-high $u$-low basins of attraction. This illustrates the eventual switching behaviour in a stochastic system due to prolonged effects of random fluctuations.} (b) \\textit{The phase plane plot with a heat map overlay, indicating the frequency with which different state values are reached. Darker regions around the stable steady states highlight areas the system most often visits, where transitions occur more frequently around the nullclines and between stable states.}\\normalsize"}
+params = list(t_max = 200000, initial = c(25, 25), s = matrix(c(1,-1,0,0,0,0,1,-1), nrow = 2, byrow = TRUE), rates_fn = rates_fn)
+res = stochastic_model(params, 1)
+parameters = c(t_u = t_u, t_v = t_v, b_u = b_u, b_v = b_v, h_u = h_u, h_v = h_v)
+times      = seq(0, 200000, by = 1)
+out        = ode(y = c(u = 24, v = 25), times = times, func = ode_system, parms = parameters)
+out        = as.data.frame(out)
+
+par(mfrow = c(1, 2), mar = c(5, 5, 4, 2) + 0.1, mgp = c(3, 1, 0), cex.lab = 0.8, cex.axis = 0.7, pty = "s")
+
+# Plot the results
+plot(NULL, type = 'l', xlab = expression(Time ~ (x*10^2*ms)), ylab = "Activity Level", xlim = c(0, 2000), ylim = c(0, 60))
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+lines(res$time/100, res$states[1,], col = "#E3CD81FF")
+lines(res$time/100, res$states[2,], col = "#B1B3B3FF", lwd = 1)
+lines(out$time/100, out$u, col = colours[3])
+lines(out$time/100, out$v, col = colours[4])
+legend("topleft", legend = c("Stochastic u(t)", "Stochastic v(t)"), col = c("#E3CD81FF", "#B1B3B3FF"), lty = 1, cex = 0.7, bg = "white")
+legend("topright", legend = c("Deterministic u(t)", "Deterministic v(t)"), col = c(colours[3], colours[4]), lty = 1, cex = 0.7, bg = "white")
+
+# Create a heatmap grid
+u_bins <- seq(0, 60, by = 1)
+v_bins <- seq(0, 60, by = 1)
+heatmap_matrix <- matrix(0, nrow = length(u_bins)-1, ncol = length(v_bins)-1)
+
+# Count occurrences of (u, v) pairs in the grid cells
+for (i in 1:length(res$states[1,])) {
+  u_val <- res$states[1, i]
+  v_val <- res$states[2, i]
+  
+  # Find the corresponding bin indices
+  u_index <- findInterval(u_val, u_bins)
+  v_index <- findInterval(v_val, v_bins)
+  
+  # Increment the heatmap matrix at the corresponding bin if within bounds
+  if (u_index > 0 && u_index < length(u_bins) && v_index > 0 && v_index < length(v_bins)) {
+    heatmap_matrix[u_index, v_index] <- heatmap_matrix[u_index, v_index] + 1
+  }
+}
+
+# Set colours
+colour_map = c("#4b173d", "#91214e","#cd3f49","#f5b08c", "#f9eee1")
+
+# Plot the heatmap
+fields::image.plot(
+  u_bins, v_bins, log10(heatmap_matrix + 1), 
+  col = colorRampPalette(colour_map)(100), xlab = "u", ylab = "v", asp = 1,
+  legend.lab = "Log10(Count)", legend.line = 2
+)
+
+# Overlay nullclines and trajectories
+lines(u_range, v_nullcline(u_range, b_u, t_u, h_u, t_v), col = "black", lwd = 3)
+lines(u_range, v_nullcline(u_range, b_u, t_u, h_u, t_v), col = colours[1], lwd = 2)
+lines(u_nullcline(v_range, b_v, t_v, h_v, t_u), v_range, col = "black", lwd = 3)
+lines(u_nullcline(v_range, b_v, t_v, h_v, t_u), v_range, col = colours[2], lwd = 2)
+legend("topright", legend = c("v-nullcline", "u-nullcline"), col = colours, lty = 1, cex = 0.7, bg = "white")
+
+mtext("(a)", side = 1, line = 4, at = -72, cex = 1, adj = 0)
+mtext("(b)", side = 1, line = 4, at = 28, cex = 1, adj = 0)
+```
+
+# (Q5) Observations
+
+In the deterministic model, if the initial condition lies along the stable manifold of the unstable steady state, the trajectory will follow this path and eventually settle at the unstable state. However, in the stochastic model, this precise trajectory cannot occur. The stochastic model allows only one event (either an increment or decrement of $u$ or $v$) per time step, making trajectories which follow perfectly along the manifold impossible. Consequently, a stochastic trajectory will always deviate from the stable manifold rather than follow it precisely, and will never settle at the unstable steady state. Furthermore, even if the trajectory could follow perfectly along a diagonal, the random fluctuations imply that the trajectory will never be able to settle at the unstable steady state, which differs from the deterministic case.
+
+Additionally, in the deterministic case, once a trajectory reaches one of the two basins of attraction, it is bound to settle at the corresponding stable steady state. By contrast, in the stochastic model, the trajectory may continue to fluctuate within a basin and can eventually "escape" and cross over to the other basin. Since the probability of such events occurring is low, we would need to run the simulation for a long enough time period for the chance of such an occurrence to become probable.
+
+Of course, both models exhibit the same mutual inhibition behaviour, where $u$ and $v$ inhibit each other’s activity. Therefore in both models, we see the solutions eventually converge toward one of the two stable steady states. In the stochastic model however, the trajectories continue to fluctuate around the stable steady state, where as the deterministic trajectories settle at the steady state. 
+
+An example of a neural system behaviour that relates to the stochastic dynamics is the bistable switching in perception, which arises primarily from observing a stimulus that contains ambiguity in the way it can be perceived (the Necker cube being an example of such a stimulus)^[Filip Novicky, Thomas Parr, Karl Friston, Muammer Berk Mirza, Noor Sajid, Bistable perception, precision and neuromodulation, *Cerebral Cortex*, Volume 34, Issue 1, January 2024, [https://doi.org/10.1093/cercor/bhad401](https://doi.org/10.1093/cercor/bhad401)]. Two different perceptions of the same stimulus exist; however, both cannot be perceived simultaneously, and the presence of internal noise within the neural system allows for a switching between the two perceptions. This is precisely what we see in the stochastic model, where two stable steady states exist (for example corresponding to the two different perceptions of the stimulus), and the stochastic events allow the system to switch between the two stable steady states (corresponding to switching between the two different perceptions).
+
+
+# (Q6) Increasing the Time Constants (Code: Appendix \ref{sec:q6}) \label{sec:q6_ans}
+
+From the model equations, we know that increasing the time constants $\tau _u$ and $\tau _v$ increases the characteristic scales of $u$ and $v$, and also decreases the rate of change in the system. To see this, we first look at the rate at which the activity levels decrease, which is $\frac{u}{\tau _u}$ and $\frac{v}{\tau _v}$ for $u$ and $v$ respectively. Clearly, increasing $\tau _u$ and $\tau _v$ will result in these terms decreasing, and therefore the rates at which the activity levels decrease will also decrease. Similarly for the rates of increase in the activity levels which are $f_u(u)$ and $f_v(v)$ for $v$ and $u$ respectively, an increase in $\tau _u$ and $\tau _v$ has the effect of flattening the sigmoid curve, resulting in slower rates. Therefore, we expect to see slower rates of decay and therefore slower rates of transitioning between the two stable steady state regions in the stochastic simulations. Figures \ref{fig:inc_1}-\ref{fig:inc_3} illustrate this effect that increasing $\tau _u$ and $\tau _v$ has on the solution behaviours.
+
+```{r inc_1, include=TRUE, echo=FALSE, warning=FALSE, message = FALSE, fig.align='center', fig.width = 8, fig.cap="\\small\\textit{The time evolution of activity levels $u(t)$ and $v(t)$ with increased time constants $\\tau _u$ and $\\tau _v$ set to 35. Compared to Figure \\ref{fig:stoch_2}(a), the higher time constants result in slower transitions between the two basins of attraction. The increased time scale illustrates the system’s prolonged response and higher stability around each steady state, with fewer transitions over the same time period.}\\normalsize"}
+#t_u = 35
+#t_v = 35
+
+#params     = list(t_max = 1000000, initial = c(19, 20), s = matrix(c(1,-1,0,0,0,0,1,-1), nrow = 2, byrow = TRUE), rates_fn = rates_fn)
+#res        = stochastic_model(params, 1)
+#parameters = c(t_u = t_u, t_v = t_v, b_u = b_u, b_v = b_v, h_u = h_u, h_v = h_v)
+#times      = seq(0, 1000000, by = 1)
+#out        = ode(y = c(u = 19, v = 20), times = times, func = ode_system, parms = parameters)
+#out        = as.data.frame(out)
+
+#png("t_35.png", width = 1800, height = 1200, res = 200)
+#par(cex.lab = 0.8, cex.axis = 0.7)
+#plot(NULL, type = 'l', xlab = expression(Time ~ (x*10^3*ms)), ylab = "Activity Level", xlim = c(0, 1000), ylim = c(0, 80))
+#grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+#lines(res$time/1000, res$states[1,], col = "#E3CD81FF")
+#lines(res$time/1000, res$states[2,], col = "#B1B3B3FF", lwd = 1)
+#lines(out$time/1000, out$u, col = colours[3])
+#lines(out$time/1000, out$v, col = colours[4])
+#legend("topleft", legend = c("Stochastic u(t)", "Stochastic v(t)"), col = c("#E3CD81FF", "#B1B3B3FF"), lty = 1, cex = 0.7, bg = "white")
+#legend("topright", legend = c("Deterministic u(t)", "Deterministic v(t)"), col = c(colours[3], colours[4]), lty = 1, cex = 0.7, bg = "white")
+#invisible(dev.off())
+
+# Display plot
+plot_grid(ggdraw() + draw_image("figures/t_35.png", scale = 1))
+```
+
+In Figure \ref{fig:inc_1}, $\tau _u$ and $\tau _v$ have both been increased to 35. Comparing this with Figure \ref{fig:stoch_2}(a) where both $\tau _u$ and $\tau _v$ were 25, we can see that the high value of the stable steady state has increased which is reflected in the increased height at which the deterministic value of $v(t)$ settles, and the corresponding shift upwards of the stochastic fluctuations around the high value of the stable steady states. The size of the fluctuations around the stable steady state values has also increased. 
+
+Importantly however, the time scale in Figure \ref{fig:inc_1} has been increased by a factor of 5 in order to observe a similar number of switches of the trajectory between the two basins of attraction, highlighting the decreased rates at which the system is able to change. In Figure \ref{fig:inc_2} we can again see the same effects by increasing $\tau _u$ and $\tau _v$ to 45. Here, the time scale has been increased by a further factor of 10 in order to observe a similar number of switches. 
+
+```{r inc_2, include=TRUE, echo=FALSE, warning=FALSE, message = FALSE, fig.align='center', fig.width = 8, fig.cap="\\small\\textit{The time evolution of activity levels $u(t)$ and $v(t)$ with time constants $\\tau _u$ and $\\tau _v$ increased again, where $\\tau _u = \\tau _v = 45$. Comparing this to Figure \\ref{fig:inc_1}, the higher time constants again result in slower transitions between the two basins of attraction, where the time scale has now been increased by a magnitude of 10.}\\normalsize"}
+#t_u = 45
+#t_v = 45
+#
+#params     = list(t_max = 10000000, initial = c(19, 20), s = matrix(c(1,-1,0,0,0,0,1,-1), nrow = 2, byrow = TRUE), rates_fn = rates_fn)
+#res        = stochastic_model(params, 1)
+#parameters = c(t_u = t_u, t_v = t_v, b_u = b_u, b_v = b_v, h_u = h_u, h_v = h_v)
+#times      = seq(0, 10000000, by = 1)
+#out        = ode(y = c(u = 19, v = 20), times = times, func = ode_system, parms = parameters)
+#out        = as.data.frame(out)
+#
+#png("t_45.png", width = 1800, height = 1200, res = 200)
+#par(cex.lab = 0.8, cex.axis = 0.7)
+#plot(NULL, type = 'l', xlab = expression(Time ~ (x*10^4*ms)), ylab = "Activity Level", xlim = c(0, 1000), ylim = c(0, 90))
+#grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+#lines(res$time/10000, res$states[1,], col = "#E3CD81FF")
+#lines(res$time/10000, res$states[2,], col = "#B1B3B3FF", lwd = 1)
+#lines(out$time/10000, out$u, col = colours[3])
+#lines(out$time/10000, out$v, col = colours[4])
+#legend("topleft", legend = c("Stochastic u(t)", "Stochastic v(t)"), col = c("#E3CD81FF", "#B1B3B3FF"), lty = 1, cex = 0.7, bg = "white")
+#legend("topright", legend = c("Deterministic u(t)", "Deterministic v(t)"), col = c(colours[3], colours[4]), lty = 1, cex = 0.7, bg = "white")
+#invisible(dev.off())
+
+# Display plot
+plot_grid(ggdraw() + draw_image("figures/t_45.png", scale = 1))
+```
+
+To get another sense of how the rate of change in the system decreases as $\tau _u$ and $\tau _v$ increase, Figure \ref{fig:inc_3} shows the time it takes solutions in the deterministic model to reach the stable steady state given increasing values of $\tau _u$ and $\tau _v$.
+
+For the 3 plots a, b and c in Figure \ref{fig:inc_3}, the values of $\tau _u$ and $\tau _v$ were set to $\tau_v = \tau _u = 25$, $\tau_v = \tau _u = 55$ and $\tau_v = \tau _u = 75$ respectively. The vertical red dotted line indicates the time at which the solution approximately reached the stable steady state, which clearly increases as the values of $\tau _u$ and $\tau _v$ increase. Therefore, increasing $\tau _u$ and $\tau _v$ has the effect of decreasing the rates at which the activity levels of the system change, whilst simultaneously increasing the characteristic scales of $u$ and $v$ and therefore the values of the steady states. 
+
+```{r inc_3, include=TRUE, echo=FALSE, warning=FALSE, message = FALSE, fig.align='center', fig.width = 8, fig.cap="\\small\\textit{Time evolution of activity levels $u(t)$ and $v(t)$ in the deterministic model with varying time constants $\\tau _u$ and $\\tau _v$. Plots} (a)\\textit{,} (b)\\textit{, and} (c) \\textit{show the system behaviour with time constants set to 25, 55, and 75, respectively. The red dotted vertical line marks the approximate time at which each solution reaches the stable steady state. As the time constants increase, the time to reach stability lengthens and the $v$-high value increases, illustrating the effect of larger time constants in slowing the system’s convergence and increasing the characteristic scales of $u$ and $v$.}\\normalsize"}
+t_u = 25
+t_v = 25
+
+parameters = c(t_u = t_u, t_v = t_v, b_u = b_u, b_v = b_v, h_u = h_u, h_v = h_v)
+times      = seq(0, 1000, by = 1)
+out        = ode(y = c(u = t_u/2.01, v = t_u/1.99), times = times, func = ode_system, parms = parameters)
+out        = as.data.frame(out)
+t = which(out$u < t_u*0.02)[1]
+
+par(mfrow = c(1, 3), mar = c(5, 5, 4, 2) + 0.1, mgp = c(3, 1, 0), cex.lab = 0.8, cex.axis = 0.9, pty = "s")
+plot(NULL, type = 'l', xlab = "Time (ms)", ylab = "Activity Level", xlim = c(0, 1000), ylim = c(0, t_u*1.4))
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+lines(out$time, out$u, col = colours[3])
+lines(out$time, out$v, col = colours[4])
+abline(v = t, col = "red", lty = 3)
+legend("topright", legend = c("u(t)", "v(t)"), col = colours[3:4], lty = 1, cex = 0.8, bg = "white")
+
+t_u = 55
+t_v = 55
+
+parameters = c(t_u = t_u, t_v = t_v, b_u = b_u, b_v = b_v, h_u = h_u, h_v = h_v)
+times      = seq(0, 1000, by = 1)
+out        = ode(y = c(u = t_u/2.01, v = t_u/1.99), times = times, func = ode_system, parms = parameters)
+out        = as.data.frame(out)
+t = which(out$u < t_u*0.02)[1]
+
+plot(NULL, type = 'l', xlab = "Time (ms)", ylab = "Activity Level", xlim = c(0, 1000), ylim = c(0, t_u*1.4))
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+lines(out$time, out$u, col = colours[3])
+lines(out$time, out$v, col = colours[4])
+abline(v = t, col = "red", lty = 3)
+legend("topright", legend = c("u(t)", "v(t)"), col = colours[3:4], lty = 1, cex = 0.8, bg = "white")
+
+
+t_u = 75
+t_v = 75
+
+parameters = c(t_u = t_u, t_v = t_v, b_u = b_u, b_v = b_v, h_u = h_u, h_v = h_v)
+times      = seq(0, 1000, by = 1)
+out        = ode(y = c(u = t_u/2.01, v = t_u/1.99), times = times, func = ode_system, parms = parameters)
+out        = as.data.frame(out)
+t = which(out$u < t_u*0.02)[1]
+
+plot(NULL, type = 'l', xlab = "Time (ms)", ylab = "Activity Level", xlim = c(0, 1000), ylim = c(0, t_u*1.4))
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+lines(out$time, out$u, col = colours[3])
+lines(out$time, out$v, col = colours[4])
+abline(v = t, col = "red", lty = 3)
+legend("topright", legend = c("u(t)", "v(t)"), col = colours[3:4], lty = 1, cex = 0.8, bg = "white")
+
+
+mtext("(a)", side = 1, line = 5, at = -2900, cex = 1, adj = 0)
+mtext("(b)", side = 1, line = 5, at = -1300, cex = 1, adj = 0)
+mtext("(c)", side = 1, line = 5, at = 470, cex = 1, adj = 0)
+```
+
+
+# (Q7) Decreasing the Time Constants (Code: Appendix \ref{sec:q7})
+
+We can perform the same analysis as was done in Q\ref{sec:q6_ans} to investigate what happens to the solution behaviour when we decrease $\tau _u$ and $\tau _v$. Following the same logic above, we expect that the rates of change in the activity levels will increase, which is indeed what we observe in Figures \ref{fig:dec_1}-\ref{fig:dec_3}.
+
+In Figure \ref{fig:dec_1}, $\tau _u$ and $\tau _v$ have both been decreased to 15. Again comparing this with Figure \ref{fig:stoch_2}(a), we can see that the high value of the stable steady states have decreased, and the time scale has had to be decreased by a factor of 10 in order to observe a similar number of switches of the stochastic trajectory between the two basins of attraction. This therefore implies that the rate of change within the system has indeed increased, where the rate of decay has increased and the distance that trajectories need to travel in order to switch between the basins has decreased, making it more probable to switch between the basins on a shorter time scale. 
+
+```{r dec_1, include=TRUE, echo=FALSE, warning=FALSE, message = FALSE, fig.align='center', fig.width = 9, fig.cap="\\small\\textit{The time evolution of activity levels $u(t)$ and $v(t)$ with decreased time constants $\\tau _u$ and $\\tau _v$ set to 15. Compared to Figure \\ref{fig:stoch_2}(a), the decreased time constants result in faster transitions between the two basins of attraction, indicated by the time scale of the plot being reduced by a factor of 10 in order to observe a similar number of switches between the basins of attraction.}\\normalsize"}
+t_u = 15
+t_v = 15
+
+params     = list(t_max = 20000, initial = c(t_u*0.49, t_u*0.51), s = matrix(c(1,-1,0,0,0,0,1,-1), nrow = 2, byrow = TRUE), rates_fn = rates_fn)
+res        = stochastic_model(params, 1)
+parameters = c(t_u = t_u, t_v = t_v, b_u = b_u, b_v = b_v, h_u = h_u, h_v = h_v)
+times      = seq(0, 20000, by = 1)
+out        = ode(y = c(u = t_u*0.49, v = t_u*0.51), times = times, func = ode_system, parms = parameters)
+out        = as.data.frame(out)
+
+par(cex.lab = 0.8, cex.axis = 0.7)
+plot(NULL, type = 'l', xlab = expression(Time ~ (x*10*ms)), ylab = "Activity Level", xlim = c(0, 2000), ylim = c(0, 40))
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+lines(res$time/10, res$states[1,], col = "#E3CD81FF")
+lines(res$time/10, res$states[2,], col = "#B1B3B3FF", lwd = 1)
+lines(out$time/10, out$u, col = colours[3])
+lines(out$time/10, out$v, col = colours[4])
+legend("topleft", legend = c("Stochastic u(t)", "Stochastic v(t)"), col = c("#E3CD81FF", "#B1B3B3FF"), lty = 1, cex = 0.7, bg = "white")
+legend("topright", legend = c("Deterministic u(t)", "Deterministic v(t)"), col = c(colours[3], colours[4]), lty = 1, cex = 0.7, bg = "white")
+```
+
+In Figure \ref{fig:dec_2} we can again see the same effects by decreasing $\tau _u$ and $\tau _v$ to 5, where the time scale has now been decreased by a further factor of 10. In this case, because there are so few stochastic events taking place, the timecourse of the stochastic trajectory is much more sparse compared to the previous cases. We can also notice that the values at which the deterministic solutions settle at have decreased, reflecting the decreased characteristic scales of $u$ and $v$. 
+
+```{r dec_2, include=TRUE, echo=FALSE, warning=FALSE, message = FALSE, fig.align='center', fig.width = 8, fig.cap="\\small\\textit{The time evolution of activity levels $u(t)$ and $v(t)$ with time constants $\\tau _u$ and $\\tau _v$ decreased again, where $\\tau _u = \\tau _v = 5$. Comparing this to Figure \\ref{fig:dec_1}, the lower time constants again result in even faster transitions between the two basins of attraction, where the time scale has now been decreased by another magnitude of 10.}\\normalsize"}
+t_u = 5
+t_v = 5
+
+params     = list(t_max = 2000, initial = c(t_u*0.49, t_u*0.51), 
+                  s = matrix(c(1,-1,0,0,0,0,1,-1), nrow = 2, byrow = TRUE), 
+                  rates_fn = rates_fn)
+res        = stochastic_model(params, 1)
+parameters = c(t_u = t_u, t_v = t_v, b_u = b_u, b_v = b_v, h_u = h_u, h_v = h_v)
+times      = seq(0, 2000, by = 1)
+out        = ode(y = c(u = t_u*0.49, v = t_u*0.51), times = times, 
+                 func = ode_system, parms = parameters)
+out        = as.data.frame(out)
+
+par(cex.lab = 0.8, cex.axis = 0.7)
+plot(NULL, type = 'l', xlab = "Time (ms)", ylab = "Activity Level", 
+     xlim = c(0, 2000), ylim = c(0, 20))
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+lines(res$time, res$states[1,], col = "#E3CD81FF")
+lines(res$time, res$states[2,], col = "#B1B3B3FF", lwd = 1)
+lines(out$time, out$u, col = colours[3])
+lines(out$time, out$v, col = colours[4])
+legend("topleft", legend = c("Stochastic u(t)", "Stochastic v(t)"), 
+       col = c("#E3CD81FF", "#B1B3B3FF"), lty = 1, cex = 0.7, bg = "white")
+legend("topright", legend = c("Deterministic u(t)", "Deterministic v(t)"), 
+       col = c(colours[3], colours[4]), lty = 1, cex = 0.7, bg = "white")
+```
+Finally, we can again plot the time it takes solutions in the deterministic model to reach the stable steady state given different decreasing values of $\tau _u$ and $\tau _v$. For the 3 plots a, b and c in Figure \ref{fig:dec_3}, the values of $\tau _u$ and $\tau _v$ were set to $\tau_v = \tau _u = 25$, $\tau_v = \tau _u = 15$ and $\tau_v = \tau _u = 5$ respectively. The vertical red dotted line again indicates the time at which the solution approximately reached the stable steady state, which clearly decreases as the values of $\tau _u$ and $\tau _v$ decrease. Therefore, decreasing $\tau _u$ and $\tau _v$ has the effect of increasing the rates at which the activity levels of the system change, whilst simultaneously decreasing the characteristic scales of $u$ and $v$ and therefore the values of the steady states. 
+
+```{r dec_3, include=TRUE, echo=FALSE, warning=FALSE, message = FALSE, fig.align='center', fig.width = 8, fig.cap="\\small\\textit{Time evolution of activity levels $u(t)$ and $v(t)$ in the deterministic model with decreasing time constants $\\tau _u$ and $\\tau _v$. Plots} (a)\\textit{,} (b)\\textit{, and} (c) \\textit{show the system behaviour with time constants set to 25, 15, and 5, respectively. The red dotted vertical line marks the approximate time at which each solution reaches the stable steady state. As the time constants decrease, the time to reach stability shortens and the $v$-high value decreases, illustrating the effect of decreased time constants in speeding up the system’s convergence and decreasing the characteristic scales of $u$ and $v$.}\\normalsize"}
+t_u = 25
+t_v = 25
+
+parameters = c(t_u = t_u, t_v = t_v, b_u = b_u, b_v = b_v, h_u = h_u, h_v = h_v)
+times      = seq(0, 300, by = 1)
+out        = ode(y = c(u = t_u/2.01, v = t_u/1.99), times = times, func = ode_system, parms = parameters)
+out        = as.data.frame(out)
+t = which(out$u < t_u*0.02)[1]
+
+par(mfrow = c(1, 3), mar = c(5, 5, 4, 2) + 0.1, mgp = c(3, 1, 0), cex.lab = 0.8, cex.axis = 0.9, pty = "s")
+plot(NULL, type = 'l', xlab = "Time (ms)", ylab = "Activity Level", xlim = c(0, 300), ylim = c(0, t_u*1.4))
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+lines(out$time, out$u, col = colours[3])
+lines(out$time, out$v, col = colours[4])
+abline(v = t, col = "red", lty = 3)
+legend("topright", legend = c("u(t)", "v(t)"), col = colours[3:4], lty = 1, cex = 0.8, bg = "white")
+
+t_u = 15
+t_v = 15
+
+parameters = c(t_u = t_u, t_v = t_v, b_u = b_u, b_v = b_v, h_u = h_u, h_v = h_v)
+times      = seq(0, 300, by = 1)
+out        = ode(y = c(u = t_u/2.01, v = t_u/1.99), times = times, func = ode_system, parms = parameters)
+out        = as.data.frame(out)
+t = which(out$u < t_u*0.02)[1]
+
+plot(NULL, type = 'l', xlab = "Time (ms)", ylab = "Activity Level", xlim = c(0, 300), ylim = c(0, t_u*1.4))
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+lines(out$time, out$u, col = colours[3])
+lines(out$time, out$v, col = colours[4])
+abline(v = t, col = "red", lty = 3)
+legend("topright", legend = c("u(t)", "v(t)"), col = colours[3:4], lty = 1, cex = 0.8, bg = "white")
+
+
+t_u = 5
+t_v = 5
+
+parameters = c(t_u = t_u, t_v = t_v, b_u = b_u, b_v = b_v, h_u = h_u, h_v = h_v)
+times      = seq(0, 300, by = 1)
+out        = ode(y = c(u = t_u/2.01, v = t_u/1.99), times = times, func = ode_system, parms = parameters)
+out        = as.data.frame(out)
+t = which(out$u < t_u*0.02)[1]
+
+plot(NULL, type = 'l', xlab = "Time (ms)", ylab = "Activity Level", xlim = c(0, 300), ylim = c(0, t_u*1.4))
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+lines(out$time, out$u, col = colours[3])
+lines(out$time, out$v, col = colours[4])
+abline(v = t, col = "red", lty = 3)
+legend("topright", legend = c("u(t)", "v(t)"), col = colours[3:4], lty = 1, cex = 0.8, bg = "white")
+
+
+mtext("(a)", side = 1, line = 5, at = -880, cex = 1, adj = 0)
+mtext("(b)", side = 1, line = 5, at = -380, cex = 1, adj = 0)
+mtext("(c)", side = 1, line = 5, at = 140, cex = 1, adj = 0)
+```
+
+
+
+\newpage
+
+# Appendix
+
+**Note**: All coding and simulations for the practical were performed using the **R programming language**.
+
+## Setup Code
+
+```{r, echo=TRUE, results='hide', eval = FALSE}
+f_u = function(u, b_u, t_u, h_u) 1/(1+exp(b_u * (u/t_u -h_u)))
+f_v = function(v, b_v, t_v, h_v) 1/(1+exp(b_v * (v/t_v -h_v)))
+
+u_nullcline = function(v, b_v, t_v, h_v, t_u) f_v(v, b_v, t_v, h_v)*t_u
+v_nullcline = function(u, b_u, t_u, h_u, t_v) f_u(u, b_u, t_u, h_u)*t_v
+
+grad_f_u = function(u, b_u, t_u, h_u) ((b_u/t_u)*exp(b_u * 
+                   (u/t_u -h_u)))/(1+exp(b_u * (u/t_u -h_u)))^2
+grad_f_v = function(v, b_v, t_v, h_v) ((b_v/t_v)*exp(b_v * 
+                   (v/t_v -h_v)))/(1+exp(b_v * (v/t_v -h_v)))^2
+
+grad_v_nullcline = function(u, b_u, t_u, h_u, t_v) -t_v*grad_f_u(u, b_u, t_u, h_u)
+grad_u_nullcline = function(v, b_v, t_v, h_v, t_u) -t_u*grad_f_v(v, b_v, t_v, h_v)
+
+colours = c("cyan", "magenta", "orange", "purple")
+
+u_range = seq(-15, 80, by = 0.1)
+v_range = seq(-15, 80, by = 0.1)
+
+t_u = 25
+t_v = 25
+b_u = 10
+b_v = 10
+h_u = 0.5
+h_v = 0.5
+```
+
+
+## Code for Q1 \label{sec:q1}
+
+```{r, echo=TRUE, results='hide', eval = FALSE}
+library(rootSolve)
+
+# Function to calculate the steady states
+find_steady_states = function(b_u, t_u, h_u, b_v, h_v, t_v) {
+  
+  f = function(vars) {
+    u = vars[1]
+    v = vars[2]
+    c(u - u_nullcline(v, b_v, t_v, h_v, t_u), v - v_nullcline(u, b_u, t_u, h_u, t_v))
+  }
+  
+  initials = list(c(u = t_u, v = 0), c(u = t_u*h_u, v = t_v*h_v), c(u = 0, v = t_v))
+  roots    = list()
+  
+  for (i in initials) {
+    roots = append(roots, list(multiroot(f, start = i)$root))
+  }
+  
+  return(roots)
+}
+
+# Plot the nullclines
+par(cex.lab = 0.8, cex.axis = 0.7, pty = "s")
+plot(u_range, v_nullcline(u_range, b_u, t_u, h_u, t_v), type = 'l', 
+     ylim = c(0, 30), xlim = c(0, 30), asp = 1, las = 1,
+     xlab = "u", ylab = "v", col = colours[1])
+lines(u_nullcline(v_range, b_v, t_v, h_v, t_u), v_range, col = colours[2])
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+
+# Find the steady states
+roots = find_steady_states(b_v, t_v, h_v, b_u, h_u, t_u)
+
+# Add the steady states
+for (root in roots) {
+  u = root['u']
+  v = root['v']
+  
+  # Use different dot types depending on the stability
+  dot_type = 1
+  if (grad_v_nullcline(u, b_u, t_u, h_u, t_v) > 1/grad_u_nullcline(v, b_v, t_v, h_v, t_u)) 
+    dot_type = 16
+  points(v_nullcline(v, b_v, t_v, h_v, t_u), v, pch = dot_type, cex = 1.5)
+  
+  # Add the eigenvalues
+  J   = matrix(c(-1/t_u, grad_f_v(v, b_v, t_v, h_v), grad_f_u(u, b_u, t_u, h_u), -1/t_v), 
+               nrow = 2, byrow = TRUE)
+  eig = round(eigen(J)$values, 2)
+  text(u + 3.2, v_nullcline(u, b_u, t_u, h_u, t_v), 
+     labels = bquote(atop(lambda[1] == .(eig[1]), lambda[2] == .(eig[2], 2))), 
+     pos = 3, cex = 0.6)
+}
+
+# Add legends
+legend("topright", legend = c("v-nullcline", "u-nullcline"), col = colours, lty = 1, 
+       cex = 0.7, inset = c(0, 0))
+legend("topright", legend = c("Stable", "Unstable"), pch = c(16, 1), cex = 0.7, 
+       inset = c(0, 0.135))
+```
+
+## Code for Q2 \label{sec:q2}
+
+```{r, echo=TRUE, results='hide', eval = FALSE}
+ode_system = function(t, state, parameters) {
+  u = state[1]
+  v = state[2]
+  
+  t_u = parameters["t_u"]
+  t_v = parameters["t_v"]
+  b_u = parameters["b_u"]
+  b_v = parameters["b_v"]
+  h_u = parameters["h_u"]
+  h_v = parameters["h_v"]
+  
+  dudt = f_v(v, b_v, t_v, h_v) - u/t_u
+  dvdt = f_u(u, b_u, t_u, h_u) - v/t_v
+  
+  return(list(c(dudt, dvdt)))
+}
+
+get_vector_field = function() {
+  parameters = c(t_u = t_u, t_v = t_v, b_u = b_u, b_v = b_v, h_u = h_u, h_v = h_v)
+  
+  # Set up the grid of points (uniform grid) for vector field
+  grid = expand.grid(u = seq(-10, 40, by = 2.5), v = seq(-10, 40, by = 2.5))
+  
+  # Compute the vector field at each grid point
+  vector_field = data.frame()
+  for (i in 1:nrow(grid)) {
+    state        = c(u = grid$u[i], v = grid$v[i])
+    gradient     = ode_system(0, state, parameters)[[1]]
+    vector_field = rbind(vector_field, data.frame(u = grid$u[i], v = grid$v[i], 
+                        dudt = gradient[1], dvdt = gradient[2]))
+  }
+  
+  # Scale vectors
+  vector_field$dudt_scaled = vector_field$dudt / max(abs(vector_field$dudt)) * 5
+  vector_field$dvdt_scaled = vector_field$dvdt / max(abs(vector_field$dvdt)) * 5
+  
+  return(vector_field)
+} 
+```
+
+```{r, echo=TRUE, results='hide', eval = FALSE}
+library(png)
+library(ggplot2)
+library(cowplot)
+
+# Load the sketch
+sketch = ggdraw() + draw_image(readPNG("figures/null_sketch.png"), scale = 1) 
+
+# Create data frames for ggplot
+v_nullcline_df = data.frame(u = u_range, v = v_nullcline(u_range, b_u, t_u, h_u, t_v))
+u_nullcline_df = data.frame(u = u_nullcline(v_range, b_v, t_v, h_v, t_u), v = v_range)
+
+# Get vector field data frame
+vector_field = get_vector_field()
+
+# Create the ggplot (it allows plotting the sketch and plot together)
+p1 = ggplot() +
+  geom_line(data = v_nullcline_df, aes(x = u, y = v, color = "v-nullcline"), 
+            size = 0.4) +
+  geom_line(data = u_nullcline_df, aes(x = u, y = v, color = "u-nullcline"), 
+            size = 0.4) +
+  geom_segment(data = vector_field, aes(x = u, y = v, xend = u + dudt_scaled, 
+    yend = v + dvdt_scaled),
+    arrow = arrow(length = unit(0.06, "inches")), color = "darkgrey", size = 0.3) +
+  geom_point(aes(x = roots[[1]]['u'], y = roots[[1]]['v'], color = "Stable"), 
+             shape = 16, size = 3) +
+  geom_point(aes(x = roots[[2]]['u'], y = roots[[2]]['v'], color = "Unstable"), 
+             shape = 1, size = 3) +
+  geom_point(aes(x = roots[[3]]['u'], y = roots[[3]]['v'], color = "Stable"), 
+             shape = 16, size = 3) +
+  labs(x = "u", y = "v", color = NULL) + coord_fixed(ratio = 1) + xlim(-5, 30) + 
+  ylim(-5, 30) +
+  theme_minimal() + theme(panel.grid.major = element_line(linetype = "dotted", 
+        color = "lightgrey", size = 0.4),
+        panel.grid.minor = element_line(linetype = "dotted", color = "lightgrey", 
+                                        size = 0.4),
+        panel.border = element_rect(colour = "black", fill = NA, size = 0.5),
+        axis.ticks = element_line(color = "black", size = 0.2),
+        axis.ticks.length = unit(0.25, "cm"),
+        axis.text.x = element_text(size = 7),
+        axis.text.y = element_text(size = 7),  
+        legend.position = c(1, 1), 
+        legend.justification = c("right", "top"),
+        legend.background = element_rect(fill = "white", color = "black", size = 0.2),
+        legend.text = element_text(size = 7),
+        legend.key.size = unit(0.1, "lines"),
+        legend.spacing.y = unit(0.2, "lines")) +
+  scale_color_manual(values = c("v-nullcline" = colours[1], "u-nullcline" = colours[2], 
+        "Stable" = "black", "Unstable" = "black"), 
+        breaks = c("v-nullcline", "u-nullcline", "Stable", "Unstable"))
+
+ggdraw(plot_grid(sketch, p1, ncol = 2)) +
+  draw_text("(a)", x = 0.27, y = 0.15, size = 9, fontface = "plain") +
+  draw_text("(b)", x = 0.79, y = 0.15, size = 9, fontface = "plain")
+```
+
+
+## Code for Q3 \label{sec:q3}
+
+```{r, echo=TRUE, results='hide', eval = FALSE}
+library(deSolve)
+
+# Time range for simulation
+times = seq(0, 200, by = 0.1)
+
+# Set the range of initial conditions for v
+v_seq = seq(5, 30, by = 5)
+
+# Set parameters
+parameters = c(t_u = t_u, t_v = t_v, b_u = b_u, b_v = b_v, h_u = h_u, h_v = h_v)
+
+# Plot
+par(mfrow = c(1, 2), mar = c(5, 5, 4, 2) + 0.1, mgp = c(3, 1, 0), cex.lab = 0.8, 
+    cex.axis = 0.7, pty = "s")
+plot(NULL, type = 'l', xlab = "Time (ms)", ylab = "Activity Level", 
+     xlim = c(0, 100), ylim = c(0, 30))
+for (v in v_seq) {
+  u_seq = seq(0, v - 5, by = 5)
+  for (u in u_seq) {
+    initial = c(u = u, v = v)
+    res = ode(y = initial, times = times, func = ode_system, parms = parameters)
+    lines(res[,'time'], res[,'u'], col = colours[3])
+    lines(res[,'time'], res[,'v'], col = colours[4])
+  }
+}
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+legend("right", legend = c("u(t)", "v(t)"), col = colours[3:4], lty = 1, 
+       cex = 0.8, bg = "white")
+
+# Plot the nullclines
+plot(u_range, v_nullcline(u_range, b_u, t_u, h_u, t_v), type = 'l', 
+     ylim = c(0, 30), xlim = c(0, 30), asp = 1, las = 1,
+     xlab = "u", ylab = "v", col = colours[1])
+lines(u_nullcline(v_range, b_v, t_v, h_v, t_u), v_range, col = colours[2])
+  
+# Add the steady states
+for (root in roots) {
+  u = root['u']
+  v = root['v']
+  
+  # Use different dot types depending on the stability
+  dot_type = 1
+  if (grad_v_nullcline(u, b_u, t_u, h_u, t_v) > 1/grad_u_nullcline(v, b_v, t_v, h_v, t_u)) 
+    dot_type = 16
+  points(v_nullcline(v, b_v, t_v, h_v, t_u), v, pch = dot_type, cex = 1.5)
+}
+
+# Add the trajectory
+for (v in v_seq) {
+  u_seq = seq(0, v - 5, by = 5)
+  for (u in u_seq) {
+    initial = c(u = u, v = v)
+    res = ode(y = initial, times = times, func = ode_system, parms = parameters)
+    points(res[,'u'][1], res[,'v'][1], pch = dot_type, cex = 0.5, col = "darkgrey")
+    lines(res[,'u'], res[,'v'], col = adjustcolor("darkgrey", alpha.f = 0.4))
+  }
+}
+
+# Add the key trajectories
+initial = c(u = 14.49, v = 14.5)
+res = ode(y = initial, times = times, func = ode_system, parms = parameters)
+points(res[,'u'][1], res[,'v'][1], pch = dot_type, cex = 0.6, col = "red")
+lines(res[,'u'], res[,'v'], col = "red")
+
+initial = c(u = 25, v = 30)
+res = ode(y = initial, times = times, func = ode_system, parms = parameters)
+points(res[,'u'][1], res[,'v'][1], pch = dot_type, cex = 0.6, col = "green")
+lines(res[,'u'], res[,'v'], col = "green")
+
+initial = c(u = 0, v = 5)
+res = ode(y = initial, times = times, func = ode_system, parms = parameters)
+points(res[,'u'][1], res[,'v'][1], pch = dot_type, cex = 0.6, col = "orange")
+lines(res[,'u'], res[,'v'], col = "orange")
+
+initial = c(u = 5, v = 30)
+res = ode(y = initial, times = times, func = ode_system, parms = parameters)
+points(res[,'u'][1], res[,'v'][1], pch = dot_type, cex = 0.6, col = "purple")
+lines(res[,'u'], res[,'v'], col = "purple")
+
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+legend("right", legend = c("v-nullcline", "u-nullcline"), col = colours, lty = 1, 
+       cex = 0.7, bg = "white")
+legend("topright", legend = c("a", "b","c","d"), 
+       col = c("red","green","orange","purple"), lty = 1, cex = 0.6, inset = c(0, 0.2))
+
+mtext("(a)", side = 1, line = 4, at = -37.5, cex = 1, adj = 0)
+mtext("(b)", side = 1, line = 4, at = 14, cex = 1, adj = 0)
+```
+
+```{r, echo=TRUE, results='hide', eval = FALSE}
+times = seq(0, 250, by = 0.1)
+
+# Set parameters
+parameters = c(t_u = t_u, t_v = t_v, b_u = b_u, b_v = b_v, h_u = h_u, h_v = h_v)
+
+# Plot 1
+par(mfrow = c(2, 2), mar = c(6, 5, 2, 2) + 0.1, mgp = c(3, 1, 0), cex.lab = 0.8, 
+    cex.axis = 0.7, pty = "s")
+initials = list(c(14.49, 14.5))
+plot(NULL, type = 'l', xlab = "Time (ms)", ylab = "Activity Level", 
+     xlim = c(0, 250), ylim = c(0, 30))
+for (i in initials) {
+  initial = c(u = i[1], v = i[2])
+  res = ode(y = initial, times = times, func = ode_system, parms = parameters)
+  lines(res[,'time'], res[,'u'], col = colours[3])
+  lines(res[,'time'], res[,'v'], col = colours[4])
+}
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+mtext("(a)", side = 1, line = 5, cex = 1, font = 1, at = 125)
+
+
+initials = list(c(25, 30))
+plot(NULL, type = 'l', xlab = "Time (ms)", ylab = "Activity Level", 
+     xlim = c(0, 250), ylim = c(0, 30))
+for (i in initials) {
+  initial = c(u = i[1], v = i[2])
+  res = ode(y = initial, times = times, func = ode_system, parms = parameters)
+  lines(res[,'time'], res[,'u'], col = colours[3])
+  lines(res[,'time'], res[,'v'], col = colours[4])
+}
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+mtext("(b)", side = 1, line = 5, cex = 1, font = 1, at = 125)
+
+# Plot 3
+initials = list(c(0, 5))
+plot(NULL, type = 'l', xlab = "Time (ms)", ylab = "Activity Level", 
+     xlim = c(0, 250), ylim = c(0, 30))
+for (i in initials) {
+  initial = c(u = i[1], v = i[2])
+  res = ode(y = initial, times = times, func = ode_system, parms = parameters)
+  lines(res[,'time'], res[,'u'], col = colours[3])
+  lines(res[,'time'], res[,'v'], col = colours[4])
+}
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+mtext("(c)", side = 1, line = 5, cex = 1, font = 1, at = 125)
+
+# Plot 4
+initials = list(c(5, 30))
+plot(NULL, type = 'l', xlab = "Time (ms)", ylab = "Activity Level", 
+     xlim = c(0, 250), ylim = c(0, 30))
+for (i in initials) {
+  initial = c(u = i[1], v = i[2])
+  res = ode(y = initial, times = times, func = ode_system, parms = parameters)
+  lines(res[,'time'], res[,'u'], col = colours[3])
+  lines(res[,'time'], res[,'v'], col = colours[4])
+}
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+mtext("(d)", side = 1, line = 5, cex = 1, font = 1, at = 125)
+```
+
+```{r, echo=TRUE, results='hide', eval = FALSE}
+# Plot
+par(mfrow = c(1, 2), mar = c(5, 5, 4, 2) + 0.1, mgp = c(3, 1, 0), 
+    cex.lab = 0.8, cex.axis = 0.7, pty = "s")
+plot(NULL, type = 'l', xlab = "Time (ms)", ylab = "Activity Level", 
+     xlim = c(0, 100), ylim = c(0, 30))
+for (v in v_seq) {
+  u_seq = seq(0, v - 5, by = 5)
+  for (u in u_seq) {
+    initial = c(u = v, v = u)
+    res = ode(y = initial, times = times, func = ode_system, parms = parameters)
+    lines(res[,'time'], res[,'u'], col = colours[3])
+    lines(res[,'time'], res[,'v'], col = colours[4])
+  }
+}
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+legend("right", legend = c("u(t)", "v(t)"), col = colours[3:4], lty = 1, 
+       cex = 0.8, bg = "white")
+
+# Plot the nullclines
+plot(u_range, v_nullcline(u_range, b_u, t_u, h_u, t_v), type = 'l', 
+     ylim = c(0, 30), xlim = c(0, 30), asp = 1, las = 1,
+       xlab = "u", ylab = "v", col = colours[1])
+lines(u_nullcline(v_range, b_v, t_v, h_v, t_u), v_range, col = colours[2])
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+  
+# Add the steady states
+for (root in roots) {
+  u = root['u']
+  v = root['v']
+  
+  # Use different dot types depending on the stability
+  dot_type = 1
+  if (grad_v_nullcline(u, b_u, t_u, h_u, t_v) > 1/grad_u_nullcline(v, b_v, t_v, h_v, t_u)) 
+    dot_type = 16
+  points(v_nullcline(v, b_v, t_v, h_v, t_u), v, pch = dot_type, cex = 1.5)
+}
+
+for (v in v_seq) {
+  u_seq = seq(0, v - 5, by = 5)
+  for (u in u_seq) {
+    initial = c(u = v, v = u)
+    res = ode(y = initial, times = times, func = ode_system, parms = parameters)
+    points(res[,'u'][1], res[,'v'][1], pch = dot_type, cex = 0.5, col = "darkgrey")
+    lines(res[,'u'], res[,'v'], col = adjustcolor("darkgrey", alpha.f = 0.4))
+  }
+}
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+legend("top", legend = c("v-nullcline", "u-nullcline"), col = colours, lty = 1, 
+       cex = 0.7, bg = "white")
+
+mtext("(a)", side = 1, line = 4, at = -37.5, cex = 1, adj = 0)
+mtext("(b)", side = 1, line = 4, at = 14, cex = 1, adj = 0)
+```
+
+```{r, echo=TRUE, results='hide', eval = FALSE}
+# Plot
+v_seq = seq(0, 30, by = 5)
+par(mfrow = c(1, 2), mar = c(5, 5, 4, 2) + 0.1, mgp = c(3, 1, 0), cex.lab = 0.8, 
+    cex.axis = 0.7, pty = "s")
+plot(NULL, type = 'l', xlab = "Time (ms)", ylab = "Activity Level", xlim = c(0, 100), 
+     ylim = c(0, 30))
+for (v in v_seq) {
+  u = v
+  initial = c(u = u, v = v)
+  res = ode(y = initial, times = times, func = ode_system, parms = parameters)
+  lines(res[,'time'], res[,'u'], col = colours[3])
+  lines(res[,'time'], res[,'v'], col = colours[4])
+}
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+legend("top", legend = c("u(t)", "v(t)"), col = colours[3:4], lty = 1, 
+       cex = 0.8, bg = "white")
+
+# Plot the nullclines
+plot(u_range, v_nullcline(u_range, b_u, t_u, h_u, t_v), type = 'l', ylim = c(0, 30), 
+     xlim = c(0, 30), asp = 1, las = 1,
+       xlab = "u", ylab = "v", col = colours[1])
+lines(u_nullcline(v_range, b_v, t_v, h_v, t_u), v_range, col = colours[2])
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+  
+# Add the steady states
+for (root in roots) {
+  u = root['u']
+  v = root['v']
+  
+  # Use different dot types depending on the stability
+  dot_type = 1
+  if (grad_v_nullcline(u, b_u, t_u, h_u, t_v) > 1/grad_u_nullcline(v, b_v, t_v, h_v, t_u)) 
+    dot_type = 16
+  points(v_nullcline(v, b_v, t_v, h_v, t_u), v, pch = dot_type, cex = 1.5)
+}
+
+for (v in v_seq) {
+  u = v
+  initial = c(u = u, v = v)
+  res = ode(y = initial, times = times, func = ode_system, parms = parameters)
+  points(res[,'u'][1], res[,'v'][1], pch = dot_type, cex = 0.5, col = "darkgrey")
+  lines(res[,'u'], res[,'v'], col = adjustcolor("darkgrey", alpha.f = 0.4))
+}
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+legend("top", legend = c("v-nullcline", "u-nullcline"), col = colours, lty = 1, 
+       cex = 0.7, bg = "white")
+
+mtext("(a)", side = 1, line = 4, at = -37.5, cex = 1, adj = 0)
+mtext("(b)", side = 1, line = 4, at = 14, cex = 1, adj = 0)
+```
+
+## Code for Q4 \label{sec:q4}
+
+```{r, echo=TRUE, results='hide', eval = FALSE}
+stochastic_model = function(params, seed) { with(params, {
+  # Set the seed
+  set.seed(seed) 
+  
+  # Set up initial storage to help the simulation run a bit quicker
+  max_steps  = 400000000
+  t          = numeric(max_steps)
+  num_states = length(initial)
+  v          = matrix(0, nrow = num_states, ncol = max_steps)
+  t[1]       = 0
+  v[, 1]     = initial
+  j          = 1
+  
+  # Run the loop to generate the events
+  while (t[j] < t_max && j < max_steps) {
+    current_state = v[, j]
+    
+    rates    = rates_fn(current_state)
+    rtot     = sum(rates)
+    t[j + 1] = t[j] - log(1-runif(1)) / rtot
+    
+    rtot_rand        = rtot * runif(1)
+    cumulative_rates = cumsum(rates)
+    event            = which(cumulative_rates > rtot_rand)[1]
+    
+    v[, j+1] = v[, j] + s[, event]
+    j        = j+1
+  }
+  
+  return(list(time = t[1:j], states = v[, 1:j]))
+})}
+
+# Function for the rates calculation
+rates_fn = function(current_state) {
+  f_u = 1/(1+exp(b_u * (current_state[1]/t_u - h_u)))
+  f_v = 1/(1+exp(b_v * (current_state[2]/t_v - h_v)))
+  return(c(f_v, current_state[1]/t_u, f_u, current_state[2]/t_v))
+}
+```
+
+```{r, echo=TRUE, results='hide', eval = FALSE}
+# Set up parameters and run the model
+params = list(t_max = 1000, initial = c(30, 30), 
+              s = matrix(c(1, -1, 0, 0, 0, 0, 1, -1), nrow = 2, byrow = TRUE), 
+              rates_fn = rates_fn)
+res    = stochastic_model(params, 1)
+
+# Plot
+par(cex.lab = 0.8, cex.axis = 0.7, pty = "s")
+plot(res$time, res$states[1,], type = "l", col = colours[3], xlab = "Time (ms)", 
+     ylab = "Activity Level", ylim = c(0, 50), lwd = 1)
+lines(res$time, res$states[2,], col = colours[4], lwd = 1)
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+abline(h = roots[[1]]['v'], col = "red", lty = 3)
+abline(h = roots[[2]]['v'], col = "red", lty = 3)
+abline(h = roots[[3]]['v'], col = "red", lty = 3)
+legend("topright", legend = c("u(t)", "v(t)"), col = colours[3:4], lty = 1, 
+       cex = 0.7, bg = "white")
+
+par(cex.lab = 0.8, cex.axis = 0.7, pty = "s")
+plot(u_range, v_nullcline(u_range, b_u, t_u, h_u, t_v), type = 'l', 
+     ylim = c(0, 50), xlim = c(0, 50), asp=1, las = 1,
+     xlab = "u", ylab = "v", col = colours[1])
+lines(u_nullcline(v_range, b_v, t_v, h_v, t_u), v_range, col = colours[2])
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+points(res$states[1,][1], res$states[2,][1], col = "black", cex = 0.6, pch = 16)
+lines(res$states[1,], res$states[2,], col = adjustcolor("black", alpha.f = 0.4), lwd = 3)
+legend("topright", legend = c("v-nullcline", "u-nullcline"), col = colours, 
+       lty = 1, cex = 0.7, bg = "white")
+```
+
+```{r, echo=TRUE, results='hide', eval = FALSE}
+params = list(t_max = 200000, initial = c(25, 25), 
+              s = matrix(c(1,-1,0,0,0,0,1,-1), nrow = 2, byrow = TRUE), 
+              rates_fn = rates_fn)
+res = stochastic_model(params, 1)
+parameters = c(t_u = t_u, t_v = t_v, b_u = b_u, b_v = b_v, h_u = h_u, h_v = h_v)
+times      = seq(0, 200000, by = 1)
+out        = ode(y = c(u = 19, v = 20), times = times, func = ode_system, parms = parameters)
+out        = as.data.frame(out)
+
+par(mfrow = c(1, 2), mar = c(5, 5, 4, 2) + 0.1, mgp = c(3, 1, 0), cex.lab = 0.8, 
+    cex.axis = 0.7, pty = "s")
+
+# Plot the results
+plot(NULL, type = 'l', xlab = expression(Time ~ (x*10^2*ms)), 
+     ylab = "Activity Level", xlim = c(0, 2000), ylim = c(0, 60))
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+lines(res$time/100, res$states[1,], col = "#E3CD81FF")
+lines(res$time/100, res$states[2,], col = "#B1B3B3FF", lwd = 1)
+lines(out$time/100, out$u, col = colours[3])
+lines(out$time/100, out$v, col = colours[4])
+legend("topleft", legend = c("Stochastic u(t)", "Stochastic v(t)"), 
+       col = c("#E3CD81FF", "#B1B3B3FF"), lty = 1, cex = 0.7, bg = "white")
+legend("topright", legend = c("Deterministic u(t)", "Deterministic v(t)"), 
+       col = c(colours[3], colours[4]), lty = 1, cex = 0.7, bg = "white")
+
+# Create a heatmap grid
+u_bins <- seq(0, 60, by = 1)
+v_bins <- seq(0, 60, by = 1)
+heatmap_matrix <- matrix(0, nrow = length(u_bins)-1, ncol = length(v_bins)-1)
+
+# Count occurrences of (u, v) pairs in the grid cells
+for (i in 1:length(res$states[1,])) {
+  u_val <- res$states[1, i]
+  v_val <- res$states[2, i]
+  
+  # Find the corresponding bin indices
+  u_index <- findInterval(u_val, u_bins)
+  v_index <- findInterval(v_val, v_bins)
+  
+  # Increment the heatmap matrix at the corresponding bin if within bounds
+  if (u_index > 0 && u_index < length(u_bins) && v_index > 0 && v_index < length(v_bins)) {
+    heatmap_matrix[u_index, v_index] <- heatmap_matrix[u_index, v_index] + 1
+  }
+}
+
+# Set colours
+colour_map = c("#4b173d", "#91214e","#cd3f49","#f5b08c", "#f9eee1")
+
+# Plot the heatmap
+fields::image.plot(
+  u_bins, v_bins, log10(heatmap_matrix + 1), 
+  col = colorRampPalette(colour_map)(100), xlab = "u", ylab = "v", asp = 1,
+  legend.lab = "Log10(Count)", legend.line = 2
+)
+
+# Overlay nullclines and trajectories
+lines(u_range, v_nullcline(u_range, b_u, t_u, h_u, t_v), col = "black", lwd = 3)
+lines(u_range, v_nullcline(u_range, b_u, t_u, h_u, t_v), col = colours[1], lwd = 2)
+lines(u_nullcline(v_range, b_v, t_v, h_v, t_u), v_range, col = "black", lwd = 3)
+lines(u_nullcline(v_range, b_v, t_v, h_v, t_u), v_range, col = colours[2], lwd = 2)
+legend("topright", legend = c("v-nullcline", "u-nullcline"), col = colours, 
+       lty = 1, cex = 0.7, bg = "white")
+```
+
+## Code for Q6 \label{sec:q6}
+
+```{r, echo=TRUE, results='hide', eval = FALSE}
+t_u = 35
+t_v = 35
+
+params     = list(t_max = 1000000, initial = c(19, 20), 
+                  s = matrix(c(1,-1,0,0,0,0,1,-1), nrow = 2, byrow = TRUE), 
+                  rates_fn = rates_fn)
+res        = stochastic_model(params, 1)
+parameters = c(t_u = t_u, t_v = t_v, b_u = b_u, b_v = b_v, h_u = h_u, h_v = h_v)
+times      = seq(0, 1000000, by = 1)
+out        = ode(y = c(u = 19, v = 20), times = times, func = ode_system, 
+                 parms = parameters)
+out        = as.data.frame(out)
+
+par(cex.lab = 0.8, cex.axis = 0.7)
+plot(NULL, type = 'l', xlab = expression(Time ~ (x*10^3*ms)), 
+     ylab = "Activity Level", xlim = c(0, 1000), ylim = c(0, 80))
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+lines(res$time/1000, res$states[1,], col = "#E3CD81FF")
+lines(res$time/1000, res$states[2,], col = "#B1B3B3FF", lwd = 1)
+lines(out$time/1000, out$u, col = colours[3])
+lines(out$time/1000, out$v, col = colours[4])
+legend("topleft", legend = c("Stochastic u(t)", "Stochastic v(t)"), 
+       col = c("#E3CD81FF", "#B1B3B3FF"), lty = 1, cex = 0.7, bg = "white")
+legend("topright", legend = c("Deterministic u(t)", "Deterministic v(t)"), 
+       col = c(colours[3], colours[4]), lty = 1, cex = 0.7, bg = "white")
+```
+
+```{r, echo=TRUE, results='hide', eval = FALSE}
+t_u = 45
+t_v = 45
+
+params     = list(t_max = 10000000, initial = c(19, 20), 
+                  s = matrix(c(1,-1,0,0,0,0,1,-1), nrow = 2, byrow = TRUE), 
+                  rates_fn = rates_fn)
+res        = stochastic_model(params, 1)
+parameters = c(t_u = t_u, t_v = t_v, b_u = b_u, b_v = b_v, h_u = h_u, h_v = h_v)
+times      = seq(0, 10000000, by = 1)
+out        = ode(y = c(u = 19, v = 20), times = times, func = ode_system, 
+                 parms = parameters)
+out        = as.data.frame(out)
+
+par(cex.lab = 0.8, cex.axis = 0.7)
+plot(NULL, type = 'l', xlab = expression(Time ~ (x*10^4*ms)), 
+     ylab = "Activity Level", xlim = c(0, 1000), ylim = c(0, 90))
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+lines(res$time/10000, res$states[1,], col = "#E3CD81FF")
+lines(res$time/10000, res$states[2,], col = "#B1B3B3FF", lwd = 1)
+lines(out$time/10000, out$u, col = colours[3])
+lines(out$time/10000, out$v, col = colours[4])
+legend("topleft", legend = c("Stochastic u(t)", "Stochastic v(t)"), 
+       col = c("#E3CD81FF", "#B1B3B3FF"), lty = 1, cex = 0.7, bg = "white")
+legend("topright", legend = c("Deterministic u(t)", "Deterministic v(t)"), 
+       col = c(colours[3], colours[4]), lty = 1, cex = 0.7, bg = "white")
+```
+
+```{r, echo=TRUE, results='hide', eval = FALSE}
+# Plot 1
+t_u = 25
+t_v = 25
+
+parameters = c(t_u = t_u, t_v = t_v, b_u = b_u, b_v = b_v, h_u = h_u, h_v = h_v)
+times      = seq(0, 1000, by = 1)
+out        = ode(y = c(u = t_u/2.01, v = t_u/1.99), times = times, func = ode_system, 
+                 parms = parameters)
+out        = as.data.frame(out)
+t          = which(out$u < t_u*0.02)[1]
+
+par(mfrow = c(1, 3), mar = c(5, 5, 4, 2) + 0.1, mgp = c(3, 1, 0), cex.lab = 0.8, 
+    cex.axis = 0.9, pty = "s")
+plot(NULL, type = 'l', xlab = "Time (ms)", ylab = "Activity Level", 
+     xlim = c(0, 1000), ylim = c(0, t_u*1.4))
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+lines(out$time, out$u, col = colours[3])
+lines(out$time, out$v, col = colours[4])
+abline(v = t, col = "red", lty = 3)
+legend("topright", legend = c("u(t)", "v(t)"), col = colours[3:4], lty = 1, 
+       cex = 0.8, bg = "white")
+
+# Plot 2
+t_u = 55
+t_v = 55
+
+parameters = c(t_u = t_u, t_v = t_v, b_u = b_u, b_v = b_v, h_u = h_u, h_v = h_v)
+times      = seq(0, 1000, by = 1)
+out        = ode(y = c(u = t_u/2.01, v = t_u/1.99), times = times, 
+                 func = ode_system, parms = parameters)
+out        = as.data.frame(out)
+t          = which(out$u < t_u*0.02)[1]
+
+plot(NULL, type = 'l', xlab = "Time (ms)", ylab = "Activity Level", 
+     xlim = c(0, 1000), ylim = c(0, t_u*1.4))
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+lines(out$time, out$u, col = colours[3])
+lines(out$time, out$v, col = colours[4])
+abline(v = t, col = "red", lty = 3)
+legend("topright", legend = c("u(t)", "v(t)"), col = colours[3:4], lty = 1, 
+       cex = 0.8, bg = "white")
+
+# Plot 3
+t_u = 75
+t_v = 75
+
+parameters = c(t_u = t_u, t_v = t_v, b_u = b_u, b_v = b_v, h_u = h_u, h_v = h_v)
+times      = seq(0, 1000, by = 1)
+out        = ode(y = c(u = t_u/2.01, v = t_u/1.99), times = times, 
+                 func = ode_system, parms = parameters)
+out        = as.data.frame(out)
+t          = which(out$u < t_u*0.02)[1]
+
+plot(NULL, type = 'l', xlab = "Time (ms)", ylab = "Activity Level", 
+     xlim = c(0, 1000), ylim = c(0, t_u*1.4))
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+lines(out$time, out$u, col = colours[3])
+lines(out$time, out$v, col = colours[4])
+abline(v = t, col = "red", lty = 3)
+legend("topright", legend = c("u(t)", "v(t)"), col = colours[3:4], lty = 1, 
+       cex = 0.8, bg = "white")
+
+mtext("(a)", side = 1, line = 5, at = -2900, cex = 1, adj = 0)
+mtext("(b)", side = 1, line = 5, at = -1300, cex = 1, adj = 0)
+mtext("(c)", side = 1, line = 5, at = 470, cex = 1, adj = 0)
+```
+
+## Code for Q7 \label{sec:q7}
+
+```{r, echo=TRUE, results='hide', eval = FALSE}
+t_u = 15
+t_v = 15
+
+params     = list(t_max = 20000, initial = c(t_u*0.49, t_u*0.51), 
+                  s = matrix(c(1,-1,0,0,0,0,1,-1), nrow = 2, byrow = TRUE), 
+                  rates_fn = rates_fn)
+res        = stochastic_model(params, 1)
+parameters = c(t_u = t_u, t_v = t_v, b_u = b_u, b_v = b_v, h_u = h_u, h_v = h_v)
+times      = seq(0, 20000, by = 1)
+out        = ode(y = c(u = t_u*0.49, v = t_u*0.51), times = times, 
+                 func = ode_system, parms = parameters)
+out        = as.data.frame(out)
+
+par(cex.lab = 0.8, cex.axis = 0.7)
+plot(NULL, type = 'l', xlab = expression(Time ~ (x*10*ms)), 
+     ylab = "Activity Level", xlim = c(0, 2000), ylim = c(0, 40))
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+lines(res$time/10, res$states[1,], col = "#E3CD81FF")
+lines(res$time/10, res$states[2,], col = "#B1B3B3FF", lwd = 1)
+lines(out$time/10, out$u, col = colours[3])
+lines(out$time/10, out$v, col = colours[4])
+legend("topleft", legend = c("Stochastic u(t)", "Stochastic v(t)"), 
+       col = c("#E3CD81FF", "#B1B3B3FF"), lty = 1, cex = 0.7, bg = "white")
+legend("topright", legend = c("Deterministic u(t)", "Deterministic v(t)"), 
+       col = c(colours[3], colours[4]), lty = 1, cex = 0.7, bg = "white")
+```
+
+```{r, echo=TRUE, results='hide', eval = FALSE}
+t_u = 5
+t_v = 5
+
+params     = list(t_max = 2000, initial = c(t_u*0.49, t_u*0.51), 
+                  s = matrix(c(1,-1,0,0,0,0,1,-1), nrow = 2, byrow = TRUE), 
+                  rates_fn = rates_fn)
+res        = stochastic_model(params, 1)
+parameters = c(t_u = t_u, t_v = t_v, b_u = b_u, b_v = b_v, h_u = h_u, h_v = h_v)
+times      = seq(0, 2000, by = 1)
+out        = ode(y = c(u = t_u*0.49, v = t_u*0.51), times = times, 
+                 func = ode_system, parms = parameters)
+out        = as.data.frame(out)
+
+par(cex.lab = 0.8, cex.axis = 0.7)
+plot(NULL, type = 'l', xlab = "Time (ms)", ylab = "Activity Level", 
+     xlim = c(0, 2000), ylim = c(0, 20))
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+lines(res$time, res$states[1,], col = "#E3CD81FF")
+lines(res$time, res$states[2,], col = "#B1B3B3FF", lwd = 1)
+lines(out$time, out$u, col = colours[3])
+lines(out$time, out$v, col = colours[4])
+legend("topleft", legend = c("Stochastic u(t)", "Stochastic v(t)"), 
+       col = c("#E3CD81FF", "#B1B3B3FF"), lty = 1, cex = 0.7, bg = "white")
+legend("topright", legend = c("Deterministic u(t)", "Deterministic v(t)"), 
+       col = c(colours[3], colours[4]), lty = 1, cex = 0.7, bg = "white")
+```
+
+```{r, echo=TRUE, results='hide', eval = FALSE}
+# Plot 1
+t_u = 25
+t_v = 25
+
+parameters = c(t_u = t_u, t_v = t_v, b_u = b_u, b_v = b_v, h_u = h_u, h_v = h_v)
+times      = seq(0, 300, by = 1)
+out        = ode(y = c(u = t_u/2.01, v = t_u/1.99), times = times, 
+                 func = ode_system, parms = parameters)
+out        = as.data.frame(out)
+t          = which(out$u < t_u*0.02)[1]
+
+par(mfrow = c(1, 3), mar = c(5, 5, 4, 2) + 0.1, mgp = c(3, 1, 0), cex.lab = 0.8, 
+    cex.axis = 0.9, pty = "s")
+plot(NULL, type = 'l', xlab = "Time (ms)", ylab = "Activity Level", 
+     xlim = c(0, 300), ylim = c(0, t_u*1.4))
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+lines(out$time, out$u, col = colours[3])
+lines(out$time, out$v, col = colours[4])
+abline(v = t, col = "red", lty = 3)
+legend("topright", legend = c("u(t)", "v(t)"), col = colours[3:4], lty = 1, 
+       cex = 0.8, bg = "white")
+
+# Plot 2
+t_u = 15
+t_v = 15
+
+parameters = c(t_u = t_u, t_v = t_v, b_u = b_u, b_v = b_v, h_u = h_u, h_v = h_v)
+times      = seq(0, 300, by = 1)
+out        = ode(y = c(u = t_u/2.01, v = t_u/1.99), times = times, 
+                 func = ode_system, parms = parameters)
+out        = as.data.frame(out)
+t          = which(out$u < t_u*0.02)[1]
+
+plot(NULL, type = 'l', xlab = "Time (ms)", ylab = "Activity Level", 
+     xlim = c(0, 300), ylim = c(0, t_u*1.4))
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+lines(out$time, out$u, col = colours[3])
+lines(out$time, out$v, col = colours[4])
+abline(v = t, col = "red", lty = 3)
+legend("topright", legend = c("u(t)", "v(t)"), col = colours[3:4], lty = 1, 
+       cex = 0.8, bg = "white")
+
+# Plot 3
+t_u = 5
+t_v = 5
+
+parameters = c(t_u = t_u, t_v = t_v, b_u = b_u, b_v = b_v, h_u = h_u, h_v = h_v)
+times      = seq(0, 300, by = 1)
+out        = ode(y = c(u = t_u/2.01, v = t_u/1.99), times = times, 
+                 func = ode_system, parms = parameters)
+out        = as.data.frame(out)
+t          = which(out$u < t_u*0.02)[1]
+
+plot(NULL, type = 'l', xlab = "Time (ms)", ylab = "Activity Level", 
+     xlim = c(0, 300), ylim = c(0, t_u*1.4))
+grid(nx = NULL, ny = NULL, col = "lightgray", lty = "dotted")
+lines(out$time, out$u, col = colours[3])
+lines(out$time, out$v, col = colours[4])
+abline(v = t, col = "red", lty = 3)
+legend("topright", legend = c("u(t)", "v(t)"), col = colours[3:4], lty = 1, 
+       cex = 0.8, bg = "white")
+
+mtext("(a)", side = 1, line = 5, at = -880, cex = 1, adj = 0)
+mtext("(b)", side = 1, line = 5, at = -380, cex = 1, adj = 0)
+mtext("(c)", side = 1, line = 5, at = 140, cex = 1, adj = 0)
+```
